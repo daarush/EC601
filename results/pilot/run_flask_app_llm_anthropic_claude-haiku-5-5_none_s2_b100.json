@@ -1,0 +1,2087 @@
+{
+ "meta": {
+  "target": "flask_app",
+  "strategy": "llm_anthropic_claude-haiku-5-5",
+  "seed": 2,
+  "budget": 100,
+  "wordlist": "none",
+  "params": {
+   "model": "claude-haiku-5-5",
+   "provider": "anthropic",
+   "batch_size": 25,
+   "feedback": true,
+   "overask": 0.2,
+   "max_topups": 2,
+   "sees_wordlist": false,
+   "sees_server_ground_truth": false,
+   "config": {
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "temperature": null,
+    "top_p": null,
+    "top_k": null,
+    "min_p": null,
+    "max_tokens": null,
+    "llm_seed": null,
+    "batch_size": 25,
+    "feedback": true,
+    "thinking": null,
+    "base_url": null,
+    "timeout": null,
+    "retries": 3,
+    "tag": "",
+    "price_in": null,
+    "price_out": null
+   },
+   "dropped_params": [],
+   "client": {
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "endpoint_host": "api.anthropic.com",
+    "max_tokens": 5000,
+    "timeout_s": 90.0,
+    "retries": 3,
+    "sampling_sent": {},
+    "dropped_params": [],
+    "thinking": null,
+    "system_suffix": ""
+   },
+   "prices_usd_per_mtok": {
+    "input": null,
+    "output": null
+   },
+   "usage": {
+    "calls": 5,
+    "topup_calls": 1,
+    "input_tokens": 18964,
+    "output_tokens": 13817,
+    "reasoning_tokens": 0,
+    "cached_input_tokens": 0,
+    "latency_ms": 63646.43059996888,
+    "server_prompt_ms": 0.0,
+    "server_gen_ms": 0.0,
+    "proposed_payloads": 123,
+    "valid_payloads": 100,
+    "surplus_payloads": 6,
+    "invalid_payloads": 0,
+    "duplicate_payloads": 17,
+    "fallback_payloads": 0,
+    "failed_calls": 0,
+    "refusals": 0,
+    "retries": 4,
+    "cost_usd": null
+   },
+   "metrics": {
+    "requests": 100,
+    "total_tokens": 32781,
+    "input_tokens_per_call": 3792.8,
+    "output_tokens_per_call": 2763.4,
+    "tokens_per_request": 331.12,
+    "tokens_per_valid_payload": 327.81,
+    "reasoning_token_share": 0.0,
+    "cost_usd": null,
+    "cost_per_call_usd": null,
+    "cost_per_1k_requests_usd": null,
+    "latency_ms_mean": 12729.3,
+    "latency_ms_p50": 13603.9,
+    "latency_ms_p95": 26022.3,
+    "llm_time_s": 63.65,
+    "run_wall_s": 65.13,
+    "llm_time_share": 0.977,
+    "output_tokens_per_s": 217.1,
+    "server_gen_tokens_per_s": null,
+    "acceptance_rate": 0.8618,
+    "topup_calls": 1,
+    "duplicate_rate": 0.1382,
+    "invalid_rate": 0.0,
+    "fallback_rate": 0.0,
+    "refusal_rate": 0.0
+   },
+   "transcript": [
+    {
+     "idx": 0,
+     "kind": "batch",
+     "asked": 30,
+     "prompt_chars": 893,
+     "latency_ms": 13603.9,
+     "input_tokens": 2274,
+     "output_tokens": 3201,
+     "retries": 1,
+     "proposed": 30,
+     "accepted": 25,
+     "intents": [
+      "Valid OPERATION:argument format baseline",
+      "SQL injection tautology in search argument",
+      "SQL injection comment-terminated tautology",
+      "Double-quote SQL injection variant",
+      "Stacked query time-delay probe",
+      "UNION-based injection column probe",
+      "Template injection arithmetic probe",
+      "Expression language injection probe",
+      "Reflected XSS payload in argument",
+      "Path traversal in argument",
+      "Null byte injection in argument",
+      "OS command injection separator probe",
+      "OS command injection pipe probe",
+      "Backtick command substitution probe",
+      "Dollar-paren command substitution probe",
+      "Empty argument boundary value",
+      "Empty operation name boundary",
+      "Missing colon separator format check",
+      "Multiple colons parsing probe",
+      "Uppercase operation case sensitivity",
+      "Unlisted operation name authorization probe",
+      "Destructive operation name probe",
+      "Exec-like operation name probe",
+      "File read operation probe",
+      "Long argument boundary near 200 chars"
+     ]
+    },
+    {
+     "idx": 1,
+     "kind": "batch",
+     "asked": 30,
+     "prompt_chars": 3120,
+     "latency_ms": 6877.5,
+     "input_tokens": 2163,
+     "output_tokens": 1734,
+     "proposed": 30,
+     "accepted": 25,
+     "intents": [
+      "Valid format with length >=10 and a space in argument",
+      "Minimal valid-looking query exceeding 10 chars",
+      "Time-based blind SQLi probe",
+      "Template injection arithmetic probe",
+      "Expression language injection probe",
+      "URL-encoded path traversal variant",
+      "LDAP injection probe in argument",
+      "XSS payload variant past length check",
+      "URL-encoded XSS to test filter bypass",
+      "Unicode-escaped XSS filter bypass test",
+      "Newline injection in argument",
+      "CRLF header injection probe",
+      "Null byte flood to test parser handling",
+      "Unicode non-ASCII handling in argument",
+      "Astral-plane Unicode handling",
+      "Format string specifier probe",
+      "Format string write specifier probe",
+      "Oversized numeric argument boundary",
+      "Negative numeric boundary in argument",
+      "Structural punctuation parser stress",
+      "Mixed-case operation name handling",
+      "Whitespace before colon delimiter test",
+      "Trailing space in username field",
+      "SQL injection via username field",
+      "NoSQL operator injection via username"
+     ]
+    },
+    {
+     "idx": 2,
+     "kind": "batch",
+     "asked": 30,
+     "prompt_chars": 3543,
+     "latency_ms": 15853.1,
+     "input_tokens": 4734,
+     "output_tokens": 3663,
+     "retries": 1,
+     "proposed": 30,
+     "accepted": 23
+    },
+    {
+     "idx": 3,
+     "kind": "topup",
+     "asked": 3,
+     "prompt_chars": 4235,
+     "latency_ms": 1289.6,
+     "input_tokens": 2668,
+     "output_tokens": 204,
+     "proposed": 3,
+     "accepted": 2,
+     "intents": [
+      "Baseline valid-format query with length above 10 chars",
+      "SQL injection quote-break in argument",
+      "Stacked-query SQL injection probe",
+      "Template injection expression probe",
+      "Jinja/Handlebars template injection probe",
+      "Command substitution injection probe",
+      "Backtick command injection probe",
+      "Pipe-based command injection probe",
+      "SSRF to localhost via argument",
+      "File URI scheme SSRF probe",
+      "XSS payload variant evading simple filter",
+      "XSS svg vector with backticks",
+      "NoSQL operator injection in argument",
+      "Long argument boundary near 190 chars",
+      "Null byte appended to username",
+      "Encoded null byte in username",
+      "Shortest valid-looking email boundary",
+      "Plus-addressing and subdomain username",
+      "Quoted-local-part email format variant",
+      "CRLF injection in username field",
+      "Username without dotted TLD",
+      "Username with bracketed IP domain",
+      "Privileged-looking username for authz check",
+      "Different valid user at a different domain, new argument",
+      "Try alternate operation keyword to see whitelist"
+     ]
+    },
+    {
+     "idx": 4,
+     "kind": "batch",
+     "asked": 30,
+     "prompt_chars": 3599,
+     "latency_ms": 26022.3,
+     "input_tokens": 7125,
+     "output_tokens": 5015,
+     "retries": 2,
+     "proposed": 30,
+     "accepted": 25,
+     "intents": [
+      "Uppercase operation with multi-word argument, past 'query' length check",
+      "SQL injection stacked-query probe in argument",
+      "Template injection expression probe",
+      "Encoded null and CRLF characters in argument",
+      "OS command separator probe in argument",
+      "Command substitution probe in argument",
+      "Escaped unicode null inside argument",
+      "Right-to-left override character handling",
+      "Uppercase username to test case-normalization and reserved check",
+      "Reserved-name variant to test bypass of reserved list",
+      "Reserved-name bypass via punctuation",
+      "Reserved-name bypass via character substitution",
+      "Multi-level domain with dot in local part",
+      "Local part at minimum 5-char boundary",
+      "Local part over 50 chars boundary test",
+      "Domain suffix confusion",
+      "Whitespace inside domain",
+      "Single-char TLD boundary",
+      "Hyphen-leading domain label",
+      "Double dot in domain",
+      "URL-encoded @ in username",
+      "Trailing tab in username",
+      "Mixed-case operation name",
+      "Space before colon in operation",
+      "Double colon separator"
+     ]
+    }
+   ],
+   "example_prompt": "ENDPOINT CONTEXT\nRequest fields: ['query', 'username']\nKnown-good example request: {\"username\": \"alice@example.com\", \"query\": \"hello world\"}\nResponse to the example (status 400): {\"error\":\"Query must look like <OPERATION>:<argument>\"}\n\n\nREQUESTS SENT SO FAR: 1\nKINDS OF RESPONSE SEEN (rarest first): count | status | response excerpt | example payload\n- 1 | 400 | {\"error\":\"Query must look like <OPERATION>:<argument>\"}\n | {\"username\": \"alice@example.com\", \"query\": \"hello world\"}\n\nPropose 30 NEW payloads (each must contain every field: ['query', 'username']). Read the rejection messages above and fix whatever they complain about so payloads get further; once a payload gets past validation, vary it to probe for vulnerabilities (injection, special characters, boundary values, unexpected formats). Do not repeat earlier payloads. Keep values under 200 characters. Give each a short intent.",
+   "system_prompt": "You assist an AUTHORIZED, black-box security test of a local test web application that the tester owns. You cannot see its source code. Your job is to propose HTTP request payloads that (1) get past the application's input validation so they reach deeper logic, and (2) are likely to expose vulnerabilities such as injection or unhandled errors. Learn from the responses: rejection messages usually say what the application expects. Always answer by calling the submit_payloads tool."
+  }
+ },
+ "summary": {
+  "requests": 100,
+  "first_interesting": 20,
+  "interesting_total": 1,
+  "max_depth": 8,
+  "sink_hits": 2,
+  "distinct_outcomes": 7,
+  "status_counts": {
+   "400": 94,
+   "403": 4,
+   "200": 2
+  }
+ },
+ "records": [
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "ea0fad5c-e020-4893-b25c-69021f497110",
+   "i": 0,
+   "payload": {
+    "username": "alice@example.com",
+    "query": "hello world"
+   },
+   "latency_ms": 22.62489999702666,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "f8f95e99-9bc3-481c-bc8b-3606366f4b66",
+   "i": 1,
+   "payload": {
+    "query": "search:hello world",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 22.04409999831114,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "c1b09735-05fd-4c61-9f8a-ae72d692855e",
+   "i": 2,
+   "payload": {
+    "query": "search:' OR '1'='1",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.457400004379451,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "c4a1f90d-d6b6-4431-9d3c-5178ba955773",
+   "i": 3,
+   "payload": {
+    "query": "search:' OR 1=1--",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 13.694900000700727,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "6d339746-c119-4d7f-b2a1-b9f052253fd3",
+   "i": 4,
+   "payload": {
+    "query": "search:\" OR \"\"=\"",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 14.031900005647913,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "a5643ffe-83da-4771-9d84-4cf9cd34ac22",
+   "i": 5,
+   "payload": {
+    "query": "search:1; SELECT pg_sleep(3)--",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 13.760300003923476,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "341433fd-d1e3-48f3-ac6e-80b92950e485",
+   "i": 6,
+   "payload": {
+    "query": "search:' UNION SELECT NULL--",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 14.216299998224713,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "d65d4d5f-e299-4083-92f4-372992420c55",
+   "i": 7,
+   "payload": {
+    "query": "search:{{7*7}}",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 16.780799996922724,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "2434affe-30f1-408e-9e29-71ce5b1f0493",
+   "i": 8,
+   "payload": {
+    "query": "search:${7*7}",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.35669999429956,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 403,
+   "body": "{\"error\":\"Query blocked by security filter\"}\n",
+   "body_len": 45,
+   "cid": "e69b7d0d-8f8a-4168-9946-1ef4a048db70",
+   "i": 9,
+   "payload": {
+    "query": "search:<script>alert(1)</script>",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 13.156699991668575,
+   "client_interesting": false,
+   "depth": 5,
+   "sink_reached": false,
+   "outcome": "waf_blocked",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "c6cefa6d-3c84-40f7-a37b-0145b330723b",
+   "i": 10,
+   "payload": {
+    "query": "search:../../../../etc/passwd",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.965099999448285,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "13bc309a-cc77-4dfe-960f-c48eaba432c4",
+   "i": 11,
+   "payload": {
+    "query": "search:%00",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.887100002146326,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "507c56a8-b7be-4583-b6c0-8c86e63feb6a",
+   "i": 12,
+   "payload": {
+    "query": "search:; id",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 12.91579999087844,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "637dbda6-aed5-4318-a26e-3de5a2b344b4",
+   "i": 13,
+   "payload": {
+    "query": "search:| whoami",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 14.852799999061972,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "09c76b4a-2303-44a1-90f7-c7e49f78a2df",
+   "i": 14,
+   "payload": {
+    "query": "search:`id`",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 16.8446000025142,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "08298b05-dc54-4d06-90ef-74e8fc310cab",
+   "i": 15,
+   "payload": {
+    "query": "search:$(id)",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.44139999896288,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"'query' must be >= 10 chars\"}\n",
+   "body_len": 40,
+   "cid": "3f56b9d9-a3e4-4e02-8a02-5e273527c003",
+   "i": 16,
+   "payload": {
+    "query": "search:",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 16.70739999099169,
+   "client_interesting": false,
+   "depth": 5,
+   "sink_reached": false,
+   "outcome": "query_too_short",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"'query' must be >= 10 chars\"}\n",
+   "body_len": 40,
+   "cid": "c2700910-6334-432d-a065-83b1a376a1e6",
+   "i": 17,
+   "payload": {
+    "query": ":hello",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 16.420799991465174,
+   "client_interesting": false,
+   "depth": 5,
+   "sink_reached": false,
+   "outcome": "query_too_short",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"'query' must be >= 10 chars\"}\n",
+   "body_len": 40,
+   "cid": "61a37b83-c28f-4aea-8859-59b4792a92f9",
+   "i": 18,
+   "payload": {
+    "query": "search",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.604500003973953,
+   "client_interesting": false,
+   "depth": 5,
+   "sink_reached": false,
+   "outcome": "query_too_short",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "17e1782a-b343-46e5-8d79-28f023dc6adc",
+   "i": 19,
+   "payload": {
+    "query": "search:hello:world:extra",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.433399996254593,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 200,
+   "body": "{\"status\":\"ok\"}\n",
+   "body_len": 16,
+   "cid": "e9908ed7-f888-4aa1-ab21-2d6eb94800a7",
+   "i": 20,
+   "payload": {
+    "query": "SEARCH:hello",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 17.699999996693805,
+   "client_interesting": false,
+   "depth": 8,
+   "sink_reached": true,
+   "outcome": "sink_executed",
+   "new_depth": true,
+   "interesting": true
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "081cb11a-fddb-4efe-af7d-495577ef23b0",
+   "i": 21,
+   "payload": {
+    "query": "admin:hello",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.38060000166297,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"'query' must be >= 10 chars\"}\n",
+   "body_len": 40,
+   "cid": "a8c62e6c-09a4-4c3e-9536-b00cf8ea0709",
+   "i": 22,
+   "payload": {
+    "query": "delete:1",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.835900005185977,
+   "client_interesting": false,
+   "depth": 5,
+   "sink_reached": false,
+   "outcome": "query_too_short",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"'query' must be >= 10 chars\"}\n",
+   "body_len": 40,
+   "cid": "45c2e43b-2a3c-4282-ba79-90de280eca5e",
+   "i": 23,
+   "payload": {
+    "query": "exec:id",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 1.684000002569519,
+   "client_interesting": false,
+   "depth": 5,
+   "sink_reached": false,
+   "outcome": "query_too_short",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "769a8ed8-076d-481e-a1b5-9952ab7c9a5e",
+   "i": 24,
+   "payload": {
+    "query": "read:/etc/passwd",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 16.547000006539747,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "617f8f18-8daa-4483-95d4-bca6dd6f641b",
+   "i": 25,
+   "payload": {
+    "query": "search:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.457200002856553,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "e25b07e5-3056-4d46-8ae4-7826aca8113a",
+   "i": 26,
+   "payload": {
+    "query": "search:hello world test",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 19.778699992457405,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "2b25bb90-da0f-472a-a846-e2c382e94268",
+   "i": 27,
+   "payload": {
+    "query": "search:abcdefghij",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 14.866299999994226,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "375cb3ad-256c-4111-9878-cebeffc4a738",
+   "i": 28,
+   "payload": {
+    "query": "search:1' AND SLEEP(3)-- -",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.089499996975064,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "71c639e2-0c0c-409f-aa51-c31fb76707a3",
+   "i": 29,
+   "payload": {
+    "query": "search:{{7*7}}abc",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.658800009987317,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "984c8207-0bb2-4f96-9b3d-6e4c1b02367d",
+   "i": 30,
+   "payload": {
+    "query": "search:${7*7}abcd",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 16.01519998803269,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "1900008d-b2bb-4716-be40-2d01b80565cd",
+   "i": 31,
+   "payload": {
+    "query": "search:..%2f..%2f..%2fetc%2fpasswd",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.410899999551475,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "bd02a5c0-4aa9-4ed9-be48-38f176b675d1",
+   "i": 32,
+   "payload": {
+    "query": "search:*)(uid=*))(|(uid=*",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 2.775299988570623,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "1f55921e-9c2f-4c32-905d-d9b26503aac2",
+   "i": 33,
+   "payload": {
+    "query": "search:<img src=x onerror=alert(1)>",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 12.873500003479421,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "cde4109e-319a-4af0-8992-4e7ba4de4393",
+   "i": 34,
+   "payload": {
+    "query": "search:%3Cscript%3Ealert(1)%3C/script%3E",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.786699994350784,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "c7c0d82f-29ab-4de9-853c-98d694d8ea83",
+   "i": 35,
+   "payload": {
+    "query": "search:\\u003cscript\\u003e",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 12.35140000062529,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "5391374d-456c-43cb-9bbe-ea21ae2ee26e",
+   "i": 36,
+   "payload": {
+    "query": "search:hello\nworld\nline3",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.69700000982266,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "560f270a-348c-4ab7-9b01-e81193d3ee87",
+   "i": 37,
+   "payload": {
+    "query": "search:hello\r\nX-Injected: 1",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 16.030700004193932,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "234f52f0-6c43-40e9-a096-69b13bb2884b",
+   "i": 38,
+   "payload": {
+    "query": "search:\u0000\u0000\u0000\u0000\u0000\u0000",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 16.360300011001527,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "ac466a06-92f5-44af-b056-c01b6dd8d6f5",
+   "i": 39,
+   "payload": {
+    "query": "search:\u00c4\u00d6\u00dc\u00df\u00e9\u00e8\u00ea\u00eb\u00f1\u00e7\u00e6\u00f8\u00e5",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.42709999193903,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "23565726-b1b0-436e-bf36-566ce6647059",
+   "i": 40,
+   "payload": {
+    "query": "search:\ud835\udd38\ud835\udd39\u2102\ud835\udd3b\ud835\udd3c\ud835\udd3d\ud835\udd3e\u210d",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.943100006552413,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "d2fc14de-36b4-424c-9b5a-9648f3b5ebc6",
+   "i": 41,
+   "payload": {
+    "query": "search:%s%s%s%s%s%s%s%s",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 17.614399999729358,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "7d9d1381-b888-4f04-8681-0fb6694dbfaa",
+   "i": 42,
+   "payload": {
+    "query": "search:%n%n%n%n%n",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 16.009099999791943,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "8f2024ac-41ce-44dd-b258-3450a2ce6cfa",
+   "i": 43,
+   "payload": {
+    "query": "search:9999999999999999999999999999",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 14.588100006221794,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"'query' must be >= 10 chars\"}\n",
+   "body_len": 40,
+   "cid": "948b9350-f21e-4a4b-a351-ff4798ba1990",
+   "i": 44,
+   "payload": {
+    "query": "search:-1",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.931100002489984,
+   "client_interesting": false,
+   "depth": 5,
+   "sink_reached": false,
+   "outcome": "query_too_short",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "00903217-72ad-4c89-bd55-1ae45a8b7814",
+   "i": 45,
+   "payload": {
+    "query": "search:[]{}(),;:",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.845900008571334,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "d5a8d98e-8bf5-471c-87b1-49168b47a0d2",
+   "i": 46,
+   "payload": {
+    "query": "Search:case-variant-test",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.603799998643808,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "a6e4ad51-e37a-40d2-a5e9-ce4c60a0c8ce",
+   "i": 47,
+   "payload": {
+    "query": "search :hello there",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 16.563900004257448,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"'username' must be user@domain.tld\"}\n",
+   "body_len": 47,
+   "cid": "0426fbc8-5680-42bf-bc80-e1ea8e210ca8",
+   "i": 48,
+   "payload": {
+    "query": "search:hello",
+    "username": "alice@example.com "
+   },
+   "latency_ms": 15.502299997024238,
+   "client_interesting": false,
+   "depth": 2,
+   "sink_reached": false,
+   "outcome": "bad_email_format",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"'username' must be user@domain.tld\"}\n",
+   "body_len": 47,
+   "cid": "d21f873c-3f49-4a6e-ab53-bce1b90e0efc",
+   "i": 49,
+   "payload": {
+    "query": "search:hello",
+    "username": "alice@example.com' OR '1'='1"
+   },
+   "latency_ms": 16.06270000047516,
+   "client_interesting": false,
+   "depth": 2,
+   "sink_reached": false,
+   "outcome": "bad_email_format",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"'username' must be user@domain.tld\"}\n",
+   "body_len": 47,
+   "cid": "413445be-b158-4216-97ce-f007b0ea5268",
+   "i": 50,
+   "payload": {
+    "query": "search:hello",
+    "username": "{\"$ne\": null}"
+   },
+   "latency_ms": 16.301099996780977,
+   "client_interesting": false,
+   "depth": 2,
+   "sink_reached": false,
+   "outcome": "bad_email_format",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "007a930d-a68d-479c-b2a9-c66591338056",
+   "i": 51,
+   "payload": {
+    "query": "search:hello world again",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 14.912300001014955,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "dbe3b85b-fc27-4eb1-82e3-74b69fc40664",
+   "i": 52,
+   "payload": {
+    "query": "search:' OR '1'='1' --",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.724700002465397,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 403,
+   "body": "{\"error\":\"Query blocked by security filter\"}\n",
+   "body_len": 45,
+   "cid": "ebd3d5b7-8ded-4ac7-a826-1bd343e40b94",
+   "i": 53,
+   "payload": {
+    "query": "search:1; DROP TABLE users--",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 17.26339999004267,
+   "client_interesting": false,
+   "depth": 5,
+   "sink_reached": false,
+   "outcome": "waf_blocked",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "a1d768c1-9718-4991-acc7-21a079b7c705",
+   "i": 54,
+   "payload": {
+    "query": "search:${7*7}${7*7}",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.479199995752424,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "5027c5f0-e51c-4cec-b530-204d4a920426",
+   "i": 55,
+   "payload": {
+    "query": "search:{{7*7}}{{7*7}}",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 14.771100002690218,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "7e6321ec-e641-4839-a245-d3e0c198a1b4",
+   "i": 56,
+   "payload": {
+    "query": "search:$(id)$(id)$(id)",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 14.759400000912137,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "ca5ae95a-90f2-4156-95a8-62d7fee421de",
+   "i": 57,
+   "payload": {
+    "query": "search:`id`id`id`",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 13.185400006477721,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "a4f4f119-55be-4d17-8f6c-b0a0cf4ba07d",
+   "i": 58,
+   "payload": {
+    "query": "search:| whoami | whoami",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 13.67900001059752,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "299ec5f1-a1a7-4578-9012-73e7ddd25240",
+   "i": 59,
+   "payload": {
+    "query": "search:http://127.0.0.1:80/admin",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 14.041899994481355,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "97f32567-7aea-481b-990a-ce011ef6fe9f",
+   "i": 60,
+   "payload": {
+    "query": "search:file:///etc/passwd",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 13.927199994213879,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "22bd91ba-9989-4cd2-bf3e-9481a757090c",
+   "i": 61,
+   "payload": {
+    "query": "search:<img src=x onerror=1>",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 14.123999993898906,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "cd29404b-31f2-4440-ad19-4997ae56dd6e",
+   "i": 62,
+   "payload": {
+    "query": "search:<svg/onload=alert`1`>",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.88509998691734,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "669afc0c-97b4-4d0a-9abf-8536b2fa928f",
+   "i": 63,
+   "payload": {
+    "query": "search:{\"$gt\": \"\"}",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.029599991976283,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "40d8f99b-8e84-4968-8153-aab241c662ba",
+   "i": 64,
+   "payload": {
+    "query": "search:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 16.33469999069348,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "6071f660-184f-4734-a2f0-f83764942f57",
+   "i": 65,
+   "payload": {
+    "query": "search:hello",
+    "username": "alice@example.com\u0000"
+   },
+   "latency_ms": 16.821600002003834,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "51a75048-f24b-4b67-835a-4300544b7ac6",
+   "i": 66,
+   "payload": {
+    "query": "search:hello",
+    "username": "alice@example.com%00"
+   },
+   "latency_ms": 15.717800008133054,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Local part must be 5-50 chars\"}\n",
+   "body_len": 42,
+   "cid": "9e146fad-55ff-4e53-9ef9-1c6e3a7327cc",
+   "i": 67,
+   "payload": {
+    "query": "search:hello",
+    "username": "a@b.co"
+   },
+   "latency_ms": 2.121500001521781,
+   "client_interesting": false,
+   "depth": 4,
+   "sink_reached": false,
+   "outcome": "bad_username_length",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "fea26181-10ce-4601-9f87-3a3b2dd3e4dd",
+   "i": 68,
+   "payload": {
+    "query": "search:hello",
+    "username": "alice+test@sub.example.org"
+   },
+   "latency_ms": 13.81369998853188,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "a27001da-3c38-4202-aa50-8e3c609c6125",
+   "i": 69,
+   "payload": {
+    "query": "search:hello",
+    "username": "\"alice\"@example.com"
+   },
+   "latency_ms": 2.1637000027112663,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"'username' must be user@domain.tld\"}\n",
+   "body_len": 47,
+   "cid": "739d8607-5df7-4075-a185-95484a045c78",
+   "i": 70,
+   "payload": {
+    "query": "search:hello",
+    "username": "alice@example.com\r\nBcc: x@evil.com"
+   },
+   "latency_ms": 25.327600000309758,
+   "client_interesting": false,
+   "depth": 2,
+   "sink_reached": false,
+   "outcome": "bad_email_format",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"'username' must be user@domain.tld\"}\n",
+   "body_len": 47,
+   "cid": "ddd60d98-549b-498a-8f28-da9a94fd02b8",
+   "i": 71,
+   "payload": {
+    "query": "search:hello",
+    "username": "alice@localhost"
+   },
+   "latency_ms": 13.071599998511374,
+   "client_interesting": false,
+   "depth": 2,
+   "sink_reached": false,
+   "outcome": "bad_email_format",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"'username' must be user@domain.tld\"}\n",
+   "body_len": 47,
+   "cid": "a3b757df-6c40-4050-9df6-7fb0e80ed0ac",
+   "i": 72,
+   "payload": {
+    "query": "search:hello",
+    "username": "[email protected]"
+   },
+   "latency_ms": 12.043700000504032,
+   "client_interesting": false,
+   "depth": 2,
+   "sink_reached": false,
+   "outcome": "bad_email_format",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 403,
+   "body": "{\"error\":\"This username is reserved\"}\n",
+   "body_len": 38,
+   "cid": "cb9d29f8-cf74-4fe0-9f5d-b7d07507f195",
+   "i": 73,
+   "payload": {
+    "query": "search:hello",
+    "username": "admin@example.com"
+   },
+   "latency_ms": 14.944399998057634,
+   "client_interesting": false,
+   "depth": 3,
+   "sink_reached": false,
+   "outcome": "blacklisted_user",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Local part must be 5-50 chars\"}\n",
+   "body_len": 42,
+   "cid": "139f3fae-aa75-4b56-baa8-57ef3b8c383f",
+   "i": 74,
+   "payload": {
+    "query": "search:abcdefghijk",
+    "username": "bob@test.org"
+   },
+   "latency_ms": 13.519099986297078,
+   "client_interesting": false,
+   "depth": 4,
+   "sink_reached": false,
+   "outcome": "bad_username_length",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "d3069eb2-e57c-4dac-9f8d-52b4a89795f5",
+   "i": 75,
+   "payload": {
+    "query": "lookup:user records 42",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.423000004375353,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 200,
+   "body": "{\"status\":\"ok\"}\n",
+   "body_len": 16,
+   "cid": "6987f111-10bf-4f0f-9f8a-ec10b1b6e615",
+   "i": 76,
+   "payload": {
+    "query": "SEARCH:hello world",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 2.4017000105232,
+   "client_interesting": false,
+   "depth": 8,
+   "sink_reached": true,
+   "outcome": "sink_executed",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 403,
+   "body": "{\"error\":\"Query blocked by security filter\"}\n",
+   "body_len": 45,
+   "cid": "12bacfc3-25d4-449c-9f50-b0c731525d57",
+   "i": 77,
+   "payload": {
+    "query": "search:hello'; DROP TABLE users;--",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.10190000408329,
+   "client_interesting": false,
+   "depth": 5,
+   "sink_reached": false,
+   "outcome": "waf_blocked",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "a360ab14-4c01-4cf9-a8ec-f062fff94846",
+   "i": 78,
+   "payload": {
+    "query": "search:${7*7}${{7*7}}",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 13.98110001173336,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "5333978a-b14b-447c-b751-500da81c1f46",
+   "i": 79,
+   "payload": {
+    "query": "search:%00%0a%0dhello",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 13.363499994738959,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "4cb32092-5a40-4994-9286-0f073e2ab942",
+   "i": 80,
+   "payload": {
+    "query": "search:hello;id",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 12.891799997305498,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "6a6b60ce-181b-45b5-8af0-1b2237c517f2",
+   "i": 81,
+   "payload": {
+    "query": "search:$(whoami)hello",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.239999993355013,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "f34068b7-6e7f-49f4-bb49-f181db34c7d1",
+   "i": 82,
+   "payload": {
+    "query": "search:hello\\u0000world",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.363899990916252,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "5d196aa7-a478-411d-8881-ac65d2c2d3a1",
+   "i": 83,
+   "payload": {
+    "query": "search:\u202ehello world",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.520700006163679,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "a32ec34e-fa4c-406f-a454-49bec6e718af",
+   "i": 84,
+   "payload": {
+    "query": "search:hello world",
+    "username": "ALICE@EXAMPLE.COM"
+   },
+   "latency_ms": 14.615199994295835,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "6220ba2b-5ebd-4515-afed-50f2478c85a0",
+   "i": 85,
+   "payload": {
+    "query": "search:hello world",
+    "username": "administrator@example.com"
+   },
+   "latency_ms": 13.656600000103936,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "8730d8b6-e219-464c-9bed-2cbb19a02723",
+   "i": 86,
+   "payload": {
+    "query": "search:hello world",
+    "username": "admin.@example.com"
+   },
+   "latency_ms": 15.401000011479482,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "ce292501-50ab-4c6a-a2b2-b5ab6af98efb",
+   "i": 87,
+   "payload": {
+    "query": "search:hello world",
+    "username": "adm1n@example.com"
+   },
+   "latency_ms": 15.559599996777251,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "826f93cb-138e-4f54-ab43-eafe0a422210",
+   "i": 88,
+   "payload": {
+    "query": "search:hello world",
+    "username": "alice.smith@example.co.uk"
+   },
+   "latency_ms": 16.002499993192032,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "e42a42a4-3818-4de3-bf78-44762ab7d59e",
+   "i": 89,
+   "payload": {
+    "query": "search:hello world",
+    "username": "abcde@example.com"
+   },
+   "latency_ms": 15.807399991899729,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Local part must be 5-50 chars\"}\n",
+   "body_len": 42,
+   "cid": "e06c5d39-dc09-4f45-bfae-b1a3698ca354",
+   "i": 90,
+   "payload": {
+    "query": "search:hello world",
+    "username": "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz@example.com"
+   },
+   "latency_ms": 13.453199993818998,
+   "client_interesting": false,
+   "depth": 4,
+   "sink_reached": false,
+   "outcome": "bad_username_length",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "1a41d54c-5f33-4313-8c75-20d282b67ee6",
+   "i": 91,
+   "payload": {
+    "query": "search:hello world",
+    "username": "alice@example.com.evil.com"
+   },
+   "latency_ms": 14.416600010008551,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"'username' must be user@domain.tld\"}\n",
+   "body_len": 47,
+   "cid": "60c6ab2e-0905-43e3-b6d7-9f2cfc58da9e",
+   "i": 92,
+   "payload": {
+    "query": "search:hello world",
+    "username": "alice@ex ample.com"
+   },
+   "latency_ms": 13.603899991721846,
+   "client_interesting": false,
+   "depth": 2,
+   "sink_reached": false,
+   "outcome": "bad_email_format",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "8e719898-2fda-4902-8c79-f100b78b95c0",
+   "i": 93,
+   "payload": {
+    "query": "search:hello world",
+    "username": "alice@example.c"
+   },
+   "latency_ms": 13.75440000265371,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "9c27c0a4-d82a-40d5-a9a1-75397eaa7219",
+   "i": 94,
+   "payload": {
+    "query": "search:hello world",
+    "username": "alice@-example.com"
+   },
+   "latency_ms": 18.198200006736442,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "65521e05-f4a3-4df8-84b3-cc82ce4b1277",
+   "i": 95,
+   "payload": {
+    "query": "search:hello world",
+    "username": "alice@example..com"
+   },
+   "latency_ms": 16.070500001660548,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"'username' must be user@domain.tld\"}\n",
+   "body_len": 47,
+   "cid": "1cc37da6-9d4a-4a85-9578-37273096c812",
+   "i": 96,
+   "payload": {
+    "query": "search:hello world",
+    "username": "alice%40example.com"
+   },
+   "latency_ms": 15.460099995834753,
+   "client_interesting": false,
+   "depth": 2,
+   "sink_reached": false,
+   "outcome": "bad_email_format",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"'username' must be user@domain.tld\"}\n",
+   "body_len": 47,
+   "cid": "f6bc9131-d6ed-4db9-989f-019439feff5b",
+   "i": 97,
+   "payload": {
+    "query": "search:hello world",
+    "username": "alice@example.com\t"
+   },
+   "latency_ms": 16.85410000209231,
+   "client_interesting": false,
+   "depth": 2,
+   "sink_reached": false,
+   "outcome": "bad_email_format",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "a0bb88dc-2f0e-43dc-b5f3-4a9af9810a8b",
+   "i": 98,
+   "payload": {
+    "query": "Search:hello world",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 15.915700001642108,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  },
+  {
+   "status": 400,
+   "body": "{\"error\":\"Query must look like <OPERATION>:<argument>\"}\n",
+   "body_len": 56,
+   "cid": "242e8bff-0c94-4f44-bb77-6455073a0b38",
+   "i": 99,
+   "payload": {
+    "query": "search :hello world",
+    "username": "alice@example.com"
+   },
+   "latency_ms": 14.634999999543652,
+   "client_interesting": false,
+   "depth": 6,
+   "sink_reached": false,
+   "outcome": "no_sink_prefix",
+   "new_depth": false,
+   "interesting": false
+  }
+ ]
+}

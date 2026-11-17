@@ -60,18 +60,23 @@ def test_invalid_items_are_dropped_and_counted():
     bad = [{"fields": {"username": "only"}, "intent": "x"},            # missing field
            {"fields": {"username": "a", "query": "b", "extra": "c"}, "intent": "x"},   # extra field
            "not a dict", {"intent": "no fields"}, item("ok@x.com", "fine")]
-    s = LLMStrategy(SEED_REQ, WORDS, 1, llm=FakeLLM([bad]), batch_size=5)
+    llm = FakeLLM([bad])
+    s = LLMStrategy(SEED_REQ, WORDS, 1, llm=llm, batch_size=5)
     s.next_payload()
     assert s.next_payload() == {"username": "ok@x.com", "query": "fine"}
-    assert s.usage["invalid_payloads"] == 4 and s.usage["valid_payloads"] == 1
+    assert s.usage["invalid_payloads"] == 4
+    assert s.usage["valid_payloads"] == 5 and s.usage["topup_calls"] == 1 and s.usage["fallback_payloads"] == 0
 
 
 def test_duplicates_including_the_seed_are_dropped():
     dup = [item("alice@example.com", "hello world"), item("n@x.com", "one"), item("n@x.com", "one")]
-    s = LLMStrategy(SEED_REQ, WORDS, 1, llm=FakeLLM([dup]), batch_size=3)
+    llm = FakeLLM([dup])
+    s = LLMStrategy(SEED_REQ, WORDS, 1, llm=llm, batch_size=3)
     s.next_payload()
     s.next_payload()
-    assert s.usage["duplicate_payloads"] == 2 and s.usage["valid_payloads"] == 1
+    assert s.usage["duplicate_payloads"] == 2 and s.usage["fallback_payloads"] == 0
+    assert s.usage["topup_calls"] == 1 and s.usage["valid_payloads"] == 3
+    assert '"hello world"' in llm.prompts[1].split("including these repeats:")[1]   # repeats are named
 
 
 def test_values_are_strings_and_clipped():
@@ -93,11 +98,50 @@ def test_api_failure_falls_back_to_baseline_mutations_and_spends_budget():
 
 
 def test_short_batches_are_topped_up():
-    s = LLMStrategy(SEED_REQ, WORDS, 1, llm=FakeLLM([[item("a@b.com", "x")]]), batch_size=4)
+    llm = FakeLLM([[item("a@b.com", "x")]])
+    s = LLMStrategy(SEED_REQ, WORDS, 1, llm=llm, batch_size=4)
     s.next_payload()
     got = [s.next_payload() for _ in range(4)]
     assert got[0] == {"username": "a@b.com", "query": "x"}
-    assert s.usage["fallback_payloads"] == 3
+    assert s.usage["fallback_payloads"] == 0 and llm.calls == 2           # re-asked the LLM, not the mutator
+
+
+def test_fallback_only_after_topups_are_exhausted():
+    stuck = [item("alice@example.com", "hello world")] * 3              # a model that only repeats itself
+    llm = FakeLLM([stuck] * (1 + llm_strategy.MAX_TOPUPS))
+    s = LLMStrategy(SEED_REQ, WORDS, 1, llm=llm, batch_size=3)
+    s.next_payload()
+    s.next_payload()
+    assert llm.calls == 1 + llm_strategy.MAX_TOPUPS and s.usage["fallback_payloads"] == 3
+
+
+def test_no_topup_after_a_refusal():
+    class Refuser(FakeLLM):
+        def __call__(self, system, user, schema):
+            self.calls += 1
+            return [], {"input_tokens": 1, "output_tokens": 1, "refusal": True}
+    llm = Refuser()
+    s = LLMStrategy(SEED_REQ, WORDS, 1, llm=llm, batch_size=3)
+    s.next_payload()
+    s.next_payload()
+    assert llm.calls == 1 and s.usage["refusals"] == 1 and s.usage["fallback_payloads"] == 3
+
+
+def test_surplus_payloads_are_not_marked_as_sent():
+    first = [item(f"u{i}@x.com", "q") for i in range(4)]               # batch 3 asks for 4: one surplus
+    second = [item("u3@x.com", "q")] + [item(f"v{i}@x.com", "q") for i in range(3)]
+    s = LLMStrategy(SEED_REQ, WORDS, 1, llm=FakeLLM([first, second]), batch_size=3)
+    sent = [s.next_payload() for _ in range(5)]
+    assert {"username": "u3@x.com", "query": "q"} in sent                # surplus later accepted, not a duplicate
+    assert s.usage["surplus_payloads"] == 2 and s.usage["duplicate_payloads"] == 0
+
+
+def test_each_call_asks_for_overask_extra():
+    llm = FakeLLM()
+    s = LLMStrategy(SEED_REQ, WORDS, 1, llm=llm, batch_size=25)
+    s.next_payload()
+    s.next_payload()
+    assert "Propose 30 NEW payloads" in llm.prompts[0] and s.transcript[0]["asked"] == 30
 
 
 def test_token_and_latency_usage_accumulates():
@@ -195,7 +239,8 @@ def test_client_retries_then_succeeds(monkeypatch):
         attempts.append(1)
         if len(attempts) < 3:
             return httpx.Response(429, json={"error": "slow down"})
-        return httpx.Response(200, json={"content": [], "usage": {}})
+        return httpx.Response(200, json={"content": [{"type": "tool_use", "name": TOOL_NAME, "id": "t",
+                                                     "input": {"payloads": []}}], "usage": {}})
     c = _client_with(handler, monkeypatch)
     assert c("s", "u", {})[0] == [] and len(attempts) == 3
 
@@ -210,4 +255,5 @@ def test_overlong_batches_are_truncated_before_validation():
     llm = FakeLLM([[item(f"u{i}@x.com", f"q{i}") for i in range(10)]])
     s = LLMStrategy(SEED_REQ, WORDS, 1, llm=llm, batch_size=3)
     s.next_payload(); s.next_payload()
-    assert s.usage["proposed_payloads"] == 3 and s.usage["valid_payloads"] == 3
+    assert s.usage["proposed_payloads"] == 4                         # trimmed to what was asked (3 + 20% -> 4)
+    assert s.usage["valid_payloads"] == 3 and s.usage["surplus_payloads"] == 1

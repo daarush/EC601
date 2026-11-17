@@ -14,35 +14,41 @@ only what a human black-box tester would see:
 It never sees server-side ground truth (depth, outcome, sink flags), the target URL, the source code,
 or the wordlist. The wordlist is the baseline's/ML's prior knowledge; the LLM's prior is its training.
 
-Output is forced through a tool call with a JSON schema, so payloads are structurally valid and
-measurable. Anything invalid is dropped and counted.
+Providers (fuzzer/llm_providers.py): anthropic, openai, local (llama.cpp). They all expose the same callable, so
+this class does not know or care which one it talks to. The run's strategy name encodes provider, model and
+sampling settings (``LLMConfig.run_name()``) so different configurations never overwrite each other's results.
+
+Controls
+--------
+* ``feedback=False`` (CLI ``--llm-feedback off``): the no-feedback control. The model keeps the endpoint context
+  and the response to the known-good example, but never sees any later response. It only sees which payloads it
+  already sent (without results) so it does not repeat itself.
 
 Fairness / honesty notes
 ------------------------
 * Same request budget as the other variants: the LLM proposes, each proposal costs one request.
-* Cost is reported, not hidden: calls, input/output tokens and latency are saved in ``meta.params.usage``.
-* LLM sampling is NOT controlled by ``seed``; runs are not bit-reproducible. ``seed`` only drives the
-  fallback mutator. To keep runs auditable the per-call transcript (counts, intents, tokens,
-  latency) and the first prompt are saved in ``meta.params``.
-* If the API fails after retries, the batch is filled with baseline mutations so the budget is still
-  spent; ``usage.fallback_payloads`` counts them. Treat runs with many fallbacks as invalid.
+* Cost is reported, not hidden: calls, input/output tokens, retries, refusals, latency (and USD when prices are
+  given) are saved in ``meta.params.usage``.
+* ``seed`` drives the fallback mutator and, where the provider supports it (openai, local), the sampling seed.
+  Anthropic has no seed, so those runs are not bit-reproducible; the per-call transcript and the first prompt are
+  saved in ``meta.params`` instead.
+* If one API call fails after retries, the batch is filled with baseline mutations so the budget is still
+  spent; ``usage.fallback_payloads`` counts them. Treat runs with many fallbacks as invalid. After
+  ``MAX_CONSECUTIVE_FAILURES`` failed calls in a row the run aborts (LLMFatalError) instead of quietly turning
+  into a baseline run. Config/auth errors (HTTP 4xx) abort immediately.
 """
 from __future__ import annotations
 
 import json
-import os
+import math
 import random
 import time
+from dataclasses import asdict, replace
 
-import httpx
-
+from .llm_providers import (API_URL, API_VERSION, DEFAULT_MODEL, TOOL_NAME, AnthropicClient,  # noqa: F401 (re-exported)
+                            LLMConfig, LLMFatalError, make_client, redact, resolve_auto)
 from .ml_strategy import signature
 from .mutators import mutate_request
-
-API_URL = "https://api.anthropic.com/v1/messages"
-API_VERSION = "2023-06-01"
-DEFAULT_MODEL = "claude-haiku-5-5"      # override with FUZZ_LLM_MODEL
-TOOL_NAME = "submit_payloads"
 
 BATCH_SIZE = 25
 MAX_GROUPS_IN_PROMPT = 12
@@ -50,6 +56,14 @@ LAST_RESULTS_IN_PROMPT = 15
 VALUE_CLIP = 80                 # chars of each payload value shown back to the model
 BODY_CLIP = 140                 # chars of each response body shown back to the model
 MAX_VALUE_LEN = 300             # longer generated values are clipped (keeps requests sane)
+MAX_CONSECUTIVE_FAILURES = 3
+# The model repeats earlier payloads (it only sees recent history), so each call asks for ~20% extra and, if the
+# batch is still short, re-asks up to MAX_TOPUPS times naming the repeats. Only what is still missing after that
+# comes from the baseline mutator (fallback_payloads). Found in the Sprint 3 pilot: without this, 5-15% of an
+# LLM run's requests were baseline mutations.
+OVERASK = 0.2
+MAX_TOPUPS = 2
+DUPS_IN_TOPUP_PROMPT = 15
 
 SYSTEM_PROMPT = (
     "You assist an AUTHORIZED, black-box security test of a local test web application that the tester "
@@ -90,59 +104,30 @@ def _clip(s, n):
     return s if len(s) <= n else s[:n] + "..."
 
 
-class AnthropicClient:
-    """Minimal Messages-API client (httpx only, no extra dependency). Forces one tool call."""
-
-    def __init__(self, model=None, api_key=None, timeout=90.0, max_tokens=4096, retries=3):
-        self.api_key = api_key or os.environ.get("ANTHROPIC_API_KEY")
-        if not self.api_key:
-            raise RuntimeError("ANTHROPIC_API_KEY is not set (needed for the 'llm' strategy).")
-        self.model = model or os.environ.get("FUZZ_LLM_MODEL", DEFAULT_MODEL)
-        self.max_tokens, self.retries = max_tokens, retries
-        self.temperature = os.environ.get("FUZZ_LLM_TEMPERATURE")      # optional; omitted by default
-        self.http = httpx.Client(timeout=timeout)
-
-    def __call__(self, system: str, user: str, schema: dict) -> tuple[list[dict], dict]:
-        body = {
-            "model": self.model, "max_tokens": self.max_tokens, "system": system,
-            "messages": [{"role": "user", "content": user}],
-            "tools": [{"name": TOOL_NAME, "description": "Submit the next batch of request payloads.",
-                       "input_schema": schema}],
-            "tool_choice": {"type": "tool", "name": TOOL_NAME},
-        }
-        if self.temperature is not None:
-            body["temperature"] = float(self.temperature)
-        headers = {"x-api-key": self.api_key, "anthropic-version": API_VERSION,
-                   "content-type": "application/json"}
-        last_err = None
-        for attempt in range(self.retries):
-            try:
-                r = self.http.post(API_URL, headers=headers, json=body)
-                if r.status_code in (429, 500, 502, 503, 529):
-                    raise httpx.HTTPError(f"retryable status {r.status_code}")
-                r.raise_for_status()
-                data = r.json()
-                items = []
-                for block in data.get("content", []):
-                    if block.get("type") == "tool_use" and block.get("name") == TOOL_NAME:
-                        items = block.get("input", {}).get("payloads", [])
-                usage = data.get("usage", {})
-                return items, {"input_tokens": usage.get("input_tokens", 0),
-                               "output_tokens": usage.get("output_tokens", 0)}
-            except (httpx.HTTPError, ValueError) as e:
-                last_err = e
-                time.sleep(2 * (attempt + 1))
-        raise RuntimeError(f"LLM call failed after {self.retries} attempts: {last_err!r}")
-
-
 class LLMStrategy:
     name = "llm"
 
-    def __init__(self, seed_request, words, seed, *, llm=None, batch_size=BATCH_SIZE):
+    def __init__(self, seed_request, words, seed, *, llm=None, batch_size=None, config: LLMConfig | None = None):
+        cfg = config or LLMConfig()
+        if batch_size is not None:
+            cfg = replace(cfg, batch_size=batch_size)
+        if llm is None:
+            cfg = resolve_auto(cfg)                  # never send the literal 'auto' to an API
+        orig = cfg
+        cfg, self.dropped_params = cfg.normalised()
+        self.config = cfg
         self.seed_request, self.words, self.seed = seed_request, words, seed
-        self.batch_size = batch_size
-        self.llm = llm or AnthropicClient()
-        self.model = getattr(self.llm, "model", "injected")
+        self.batch_size = cfg.batch_size
+        self.feedback = cfg.feedback
+        if llm is None:
+            # the sampling seed defaults to the run seed (only openai/local actually accept one)
+            llm = make_client(replace(orig, llm_seed=cfg.llm_seed if cfg.llm_seed is not None else seed))
+            self.name = cfg.run_name()
+        elif config is not None:
+            self.name = cfg.run_name()
+        self.llm = llm
+        self.model = getattr(llm, "model", "injected")
+        self.provider = getattr(llm, "provider", "injected")
         self.rng = random.Random(seed)             # drives ONLY the fallback mutator
         self.first = True
         self._queue: list[dict] = []
@@ -150,22 +135,81 @@ class LLMStrategy:
         self._sent: set[str] = set()
         self._history: list[dict] = []             # client-visible (payload, status, body)
         self._groups: dict[tuple, dict] = {}       # signature -> {count, example_payload, example_body, status}
-        self._schema = build_schema(sorted(seed_request), batch_size)
-        self.usage = dict(calls=0, input_tokens=0, output_tokens=0, latency_ms=0.0, proposed_payloads=0,
-                          valid_payloads=0, invalid_payloads=0, duplicate_payloads=0,
-                          fallback_payloads=0, failed_calls=0)
+        self._fields = sorted(seed_request)
+        self._consecutive_failures = 0
+        self.price_in, self.price_out = cfg.resolved_prices()
+        self.priced = self.price_in is not None or self.price_out is not None
+        self._t_start: float | None = None
+        self._t_last: float | None = None
+        self.usage = dict(calls=0, topup_calls=0, input_tokens=0, output_tokens=0, reasoning_tokens=0,
+                          cached_input_tokens=0, latency_ms=0.0, server_prompt_ms=0.0, server_gen_ms=0.0,
+                          proposed_payloads=0, valid_payloads=0, surplus_payloads=0, invalid_payloads=0,
+                          duplicate_payloads=0,
+                          fallback_payloads=0, failed_calls=0, refusals=0, retries=0,
+                          cost_usd=0.0 if self.priced else None)
         self.transcript: list[dict] = []
         self.example_prompt: str | None = None
 
     # ---- reproducibility metadata ----------------------------------------------------------
     @property
     def params(self) -> dict:
-        return dict(model=self.model, batch_size=self.batch_size, sees_wordlist=False,
-                    sees_server_ground_truth=False, usage=self.usage, transcript=self.transcript,
+        describe = getattr(self.llm, "describe", None)
+        return dict(model=self.model, provider=self.provider, batch_size=self.batch_size, feedback=self.feedback,
+                    overask=OVERASK, max_topups=MAX_TOPUPS,
+                    sees_wordlist=False, sees_server_ground_truth=False,
+                    config=asdict(self.config), dropped_params=self.dropped_params,
+                    client=describe() if callable(describe) else None,
+                    prices_usd_per_mtok=dict(input=self.price_in, output=self.price_out),
+                    usage=self.usage, metrics=self.metrics(), transcript=self.transcript,
                     example_prompt=self.example_prompt, system_prompt=SYSTEM_PROMPT)
+
+    def metrics(self) -> dict:
+        """Derived cost/efficiency numbers for this run (client-side only; no ground truth involved).
+
+        Cost fields are None when no price is configured (always the case for the local model, which is
+        reported in tokens and time instead of dollars)."""
+        u = self.usage
+        requests = len(self._history)
+        llm_requests = max(requests - 1, 0)                 # the first request is the shared calibration seed
+        calls = u["calls"]
+        total = u["input_tokens"] + u["output_tokens"]
+        lat = sorted(c["latency_ms"] for c in self.transcript if "latency_ms" in c)
+        llm_s = u["latency_ms"] / 1000
+        wall = (self._t_last - self._t_start) if self._t_start is not None and self._t_last is not None else None
+        cost = u["cost_usd"]
+
+        def div(a, b, nd=4):
+            return None if a is None or not b else round(a / b, nd)
+
+        def pct(p):
+            return round(lat[min(len(lat) - 1, math.ceil(p * len(lat)) - 1)], 1) if lat else None
+        return dict(
+            requests=requests, total_tokens=total,
+            input_tokens_per_call=div(u["input_tokens"], calls, 1),
+            output_tokens_per_call=div(u["output_tokens"], calls, 1),
+            tokens_per_request=div(total, llm_requests, 2),
+            tokens_per_valid_payload=div(total, u["valid_payloads"], 2),
+            reasoning_token_share=div(u["reasoning_tokens"], u["output_tokens"]),
+            cost_usd=None if cost is None else round(cost, 6),
+            cost_per_call_usd=div(cost, calls, 6),
+            cost_per_1k_requests_usd=None if cost is None or not llm_requests else round(cost / llm_requests * 1000, 4),
+            latency_ms_mean=div(u["latency_ms"], calls, 1), latency_ms_p50=pct(0.5), latency_ms_p95=pct(0.95),
+            llm_time_s=round(llm_s, 2), run_wall_s=None if wall is None else round(wall, 2),
+            llm_time_share=div(llm_s, wall, 3),
+            output_tokens_per_s=div(u["output_tokens"], llm_s, 1),
+            server_gen_tokens_per_s=div(u["output_tokens"], u["server_gen_ms"] / 1000, 1),
+            acceptance_rate=div(u["valid_payloads"] + u["surplus_payloads"], u["proposed_payloads"]),
+            topup_calls=u["topup_calls"],
+            duplicate_rate=div(u["duplicate_payloads"], u["proposed_payloads"]),
+            invalid_rate=div(u["invalid_payloads"], u["proposed_payloads"]),
+            fallback_rate=div(u["fallback_payloads"], llm_requests),
+            refusal_rate=div(u["refusals"], calls),
+        )
 
     # ---- strategy interface ----------------------------------------------------------------
     def next_payload(self) -> dict:
+        if self._t_start is None:
+            self._t_start = time.perf_counter()
         if self.first:
             self.first = False
             p = dict(self.seed_request)             # calibration request, same as the other variants
@@ -178,6 +222,7 @@ class LLMStrategy:
     def observe(self, rec: dict) -> None:
         payload = rec.get("payload", {})
         status, body = rec.get("status"), rec.get("body", "")
+        self._t_last = time.perf_counter()
         self._history.append(dict(payload=payload, status=status, body=body))
         sig = signature(rec)
         g = self._groups.setdefault(sig, dict(count=0, status=status, example_payload=payload,
@@ -185,37 +230,87 @@ class LLMStrategy:
         g["count"] += 1
 
     # ---- generation ------------------------------------------------------------------------
+    @staticmethod
+    def _ask_n(n: int) -> int:
+        return n + math.ceil(n * OVERASK)
+
     def _refill(self) -> None:
-        prompt = self._build_prompt()
+        want = self.batch_size
+        ask = self._ask_n(want)
+        prompt = self._build_prompt(ask)
         if self.example_prompt is None:
             self.example_prompt = prompt
-        t0 = time.perf_counter()
-        call = dict(idx=self.usage["calls"], prompt_chars=len(prompt))
-        try:
-            items, tok = self.llm(SYSTEM_PROMPT, prompt, self._schema)
-            latency = (time.perf_counter() - t0) * 1000
-            self.usage["calls"] += 1
-            self.usage["input_tokens"] += tok.get("input_tokens", 0)
-            self.usage["output_tokens"] += tok.get("output_tokens", 0)
-            self.usage["latency_ms"] += latency
-            call.update(latency_ms=round(latency, 1), **tok)
-        except Exception as e:                       # API down / rate limited / bad key
-            self.usage["failed_calls"] += 1
-            call.update(error=repr(e)[:200])
-            items = []
-        if isinstance(items, list):
-            items = items[:self.batch_size]          # schema maxItems is advisory; enforce it ourselves
-        valid = self._accept(items)
-        call.update(proposed=len(items), accepted=len(valid), intents=[self._intents.get(json.dumps(p, sort_keys=True), "")
-                                                                         for p in valid][:self.batch_size])
-        self.transcript.append(call)
-        self._queue.extend(valid[:self.batch_size])
-        while len(self._queue) < self.batch_size:    # top up with baseline mutations so budget is always spent
-            p = mutate_request(self.seed_request, self.rng, self.words)
-            self._queue.append(p)
+        dups: list[dict] = []
+        items, refused = self._call(prompt, ask, "batch")
+        got = self._accept(items, want, dups) if items is not None else []
+        self.transcript[-1].update(proposed=len(items or []), accepted=len(got))
+        for _ in range(MAX_TOPUPS):
+            if items is None or refused or len(got) >= want:   # never re-ask after a failure or a refusal
+                break
+            missing = want - len(got)
+            ask = self._ask_n(missing)
+            items, refused = self._call(self._topup_prompt(prompt, ask, dups), ask, "topup")
+            new = self._accept(items, missing, dups) if items is not None else []
+            self.transcript[-1].update(proposed=len(items or []), accepted=len(new))
+            got += new
+        self.transcript[-1]["intents"] = [self._intents.get(json.dumps(p, sort_keys=True), "") for p in got]
+        self._queue.extend(got)
+        while len(self._queue) < want:               # only what is STILL missing comes from the baseline mutator
+            self._queue.append(mutate_request(self.seed_request, self.rng, self.words))
             self.usage["fallback_payloads"] += 1
 
-    def _accept(self, items) -> list[dict]:
+    def _topup_prompt(self, prompt: str, n: int, dups: list[dict]) -> str:
+        lines = [prompt, "", f"Some of your proposals repeated payloads that were already sent. Propose {n} MORE "
+                 "payloads that differ from everything sent so far, including these repeats:"]
+        for p in dups[-DUPS_IN_TOPUP_PROMPT:]:
+            lines.append(f"- {json.dumps({k: _clip(v, VALUE_CLIP) for k, v in p.items()})}")
+        return "\n".join(lines)
+
+    def _call(self, prompt: str, ask: int, kind: str):
+        """One LLM call with full accounting. Returns (items or None on failure, refused)."""
+        t0 = time.perf_counter()
+        call = dict(idx=self.usage["calls"] + self.usage["failed_calls"], kind=kind, asked=ask,
+                    prompt_chars=len(prompt))
+        refused = False
+        try:
+            items, tok = self.llm(SYSTEM_PROMPT, prompt, build_schema(self._fields, ask))
+            latency = (time.perf_counter() - t0) * 1000
+            self.usage["calls"] += 1
+            if kind == "topup":
+                self.usage["topup_calls"] += 1
+            for k in ("input_tokens", "output_tokens", "reasoning_tokens", "cached_input_tokens",
+                      "server_prompt_ms", "server_gen_ms", "retries"):
+                self.usage[k] += tok.get(k, 0) or 0
+            self.usage["latency_ms"] += latency
+            if tok.get("refusal"):
+                self.usage["refusals"] += 1
+                refused = True
+            if self.priced:                          # list price; cached-input discounts are not applied (upper bound)
+                call_cost = (tok.get("input_tokens", 0) * (self.price_in or 0.0)
+                             + tok.get("output_tokens", 0) * (self.price_out or 0.0)) / 1e6
+                self.usage["cost_usd"] += call_cost
+                call["cost_usd"] = round(call_cost, 6)
+            call.update(latency_ms=round(latency, 1), **tok)
+            self._consecutive_failures = 0
+        except LLMFatalError:                        # bad key / bad parameter / policy: never mask it with a fallback
+            raise
+        except Exception as e:                       # API down / rate limited / unparsable output
+            self.usage["failed_calls"] += 1
+            self._consecutive_failures += 1
+            call.update(error=redact(repr(e))[:200])
+            self.transcript.append(call)
+            if self._consecutive_failures >= MAX_CONSECUTIVE_FAILURES:
+                raise LLMFatalError(f"{self._consecutive_failures} LLM calls failed in a row (last: "
+                                    f"{redact(repr(e))[:200]}); aborting so the run is not silently a baseline run.")
+            return None, False
+        self.transcript.append(call)
+        if not isinstance(items, list):
+            items = []
+        return items[:ask], refused                  # schema maxItems is advisory; enforce it ourselves
+
+    def _accept(self, items, limit: int, dups: list[dict]) -> list[dict]:
+        """Valid, never-sent payloads, at most `limit`. Extra valid ones are counted as surplus and NOT marked
+        as sent (they were never sent, so a later identical proposal is not a duplicate)."""
         out = []
         keys = set(self.seed_request)
         for it in items if isinstance(items, list) else []:
@@ -228,6 +323,10 @@ class LLMStrategy:
             key = json.dumps(payload, sort_keys=True)
             if key in self._sent:
                 self.usage["duplicate_payloads"] += 1
+                dups.append(payload)
+                continue
+            if len(out) >= limit:
+                self.usage["surplus_payloads"] += 1
                 continue
             self._sent.add(key)
             self._intents[key] = str(it.get("intent", ""))[:120]
@@ -235,7 +334,8 @@ class LLMStrategy:
             out.append(payload)
         return out
 
-    def _build_prompt(self) -> str:
+    def _build_prompt(self, ask: int | None = None) -> str:
+        ask = ask or self.batch_size
         n = len(self._history)
         lines = []
         lines.append("ENDPOINT CONTEXT")
@@ -246,24 +346,40 @@ class LLMStrategy:
             lines.append(f"Response to the example (status {first['status']}): {_clip(first['body'], BODY_CLIP)}")
         lines.append("")
         lines.append(f"REQUESTS SENT SO FAR: {n}")
-        if self._groups:
-            lines.append("KINDS OF RESPONSE SEEN (rarest first): count | status | response excerpt | example payload")
-            ordered = sorted(self._groups.values(), key=lambda g: g["count"])[:MAX_GROUPS_IN_PROMPT]
-            for g in ordered:
-                ex = {k: _clip(v, VALUE_CLIP) for k, v in g["example_payload"].items()}
-                lines.append(f"- {g['count']} | {g['status']} | {_clip(g['example_body'], BODY_CLIP)} | {json.dumps(ex)}")
-        recent = self._history[-LAST_RESULTS_IN_PROMPT:]
-        if len(recent) > 1:
+        if self.feedback:
+            if self._groups:
+                lines.append("KINDS OF RESPONSE SEEN (rarest first): count | status | response excerpt | example payload")
+                ordered = sorted(self._groups.values(), key=lambda g: g["count"])[:MAX_GROUPS_IN_PROMPT]
+                for g in ordered:
+                    ex = {k: _clip(v, VALUE_CLIP) for k, v in g["example_payload"].items()}
+                    lines.append(f"- {g['count']} | {g['status']} | {_clip(g['example_body'], BODY_CLIP)} | {json.dumps(ex)}")
+            recent = self._history[-LAST_RESULTS_IN_PROMPT:]
+            if len(recent) > 1:
+                lines.append("")
+                lines.append("MOST RECENT RESULTS: payload -> status, response excerpt")
+                for h in recent:
+                    ex = {k: _clip(v, VALUE_CLIP) for k, v in h["payload"].items()}
+                    lines.append(f"- {json.dumps(ex)} -> {h['status']}, {_clip(h['body'], 100)}")
             lines.append("")
-            lines.append("MOST RECENT RESULTS: payload -> status, response excerpt")
-            for h in recent:
-                ex = {k: _clip(v, VALUE_CLIP) for k, v in h["payload"].items()}
-                lines.append(f"- {json.dumps(ex)} -> {h['status']}, {_clip(h['body'], 100)}")
-        lines.append("")
-        lines.append(
-            f"Propose {self.batch_size} NEW payloads (each must contain every field: {sorted(self.seed_request)}). "
-            "Read the rejection messages above and fix whatever they complain about so payloads get further; "
-            "once a payload gets past validation, vary it to probe for vulnerabilities (injection, "
-            "special characters, boundary values, unexpected formats). Do not repeat earlier payloads. "
-            "Keep values under 200 characters. Give each a short intent.")
+            lines.append(
+                f"Propose {ask} NEW payloads (each must contain every field: {sorted(self.seed_request)}). "
+                "Read the rejection messages above and fix whatever they complain about so payloads get further; "
+                "once a payload gets past validation, vary it to probe for vulnerabilities (injection, "
+                "special characters, boundary values, unexpected formats). Do not repeat earlier payloads. "
+                "Keep values under 200 characters. Give each a short intent.")
+        else:
+            sent = [h["payload"] for h in self._history[1:]][-LAST_RESULTS_IN_PROMPT:]
+            if sent:
+                lines.append("")
+                lines.append("PAYLOADS ALREADY SENT (their results are NOT shown to you):")
+                for p in sent:
+                    ex = {k: _clip(v, VALUE_CLIP) for k, v in p.items()}
+                    lines.append(f"- {json.dumps(ex)}")
+            lines.append("")
+            lines.append(
+                f"Propose {ask} NEW payloads (each must contain every field: {sorted(self.seed_request)}). "
+                "You will not be shown how the application responds, so rely on what you know about typical "
+                "validation rules and common vulnerability classes: produce inputs that are well-formed enough to "
+                "pass input checks yet probe for injection, special characters, boundary values and unexpected "
+                "formats. Do not repeat earlier payloads. Keep values under 200 characters. Give each a short intent.")
         return "\n".join(lines)

@@ -10,7 +10,7 @@ Then:
     uv run python scripts/run_matrix.py --strategies baseline ml     # re-run both (same seeds => same baseline payloads)
     uv run python scripts/run_matrix.py --seeds $(seq 42 71)         # 30 seeds (bash) for real statistics
     uv run python scripts/run_matrix.py --strategies bandit          # second ML variant (Thompson sampling), free to run
-    uv run python scripts/run_matrix.py --strategies llm --seeds 42 43 44 45 46   # needs ANTHROPIC_API_KEY; costs tokens
+    uv run python scripts/run_matrix.py --strategies llm --llm-provider openai --seeds 42 43 44   # keys come from .env; costs tokens
     uv run python scripts/run_matrix.py ... --resume                 # skip runs whose file is already complete
     uv run python scripts/compare_strategies.py
 
@@ -45,6 +45,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # repo root, so
 
 from fuzzer.__main__ import load_strategy
 from fuzzer.core import run, save, summarize
+from fuzzer.llm_cli import MAX_UNCONFIRMED_CLOUD_RUNS, add_llm_args, configs_from_args, needs_confirmation, plan_text
+from fuzzer.llm_providers import LLMFatalError, load_env, preflight
 from fuzzer.targets import TARGETS
 
 MATRIX = {
@@ -79,11 +81,12 @@ def is_complete(path: Path, budget: int) -> bool:
         return False
 
 
-def run_with_retry(strategy_name, t, words, seed, budget):
+def run_with_retry(strategy_name, t, words, seed, budget, strategy_kwargs=None):
     """Run one experiment. If the TARGET refuses a connection (typically Windows ephemeral-port exhaustion,
-    WinError 10048), wait, then redo the WHOLE run with a fresh strategy so no partial run contaminates the data."""
+    WinError 10048), wait, then redo the WHOLE run with a fresh strategy so no partial run contaminates the data.
+    `strategy_kwargs` carries the LLMConfig for the llm strategy (LLMFatalError is never retried)."""
     for attempt in range(1, MAX_ATTEMPTS + 1):
-        strat = load_strategy(strategy_name)(t["seed_request"], words, seed)
+        strat = load_strategy(strategy_name)(t["seed_request"], words, seed, **(strategy_kwargs or {}))
         try:
             return strat, run(t, strat, budget)
         except httpx.ConnectError as e:
@@ -94,18 +97,23 @@ def run_with_retry(strategy_name, t, words, seed, budget):
             time.sleep(RETRY_WAIT_S)
 
 
-def jobs(strategies, targets):
-    """Yield (target, strategy, wordlist_label, words). The LLM is wordlist-independent: one job per target."""
+def jobs(strategies, targets, llm_configs=()):
+    """Yield (target, strategy, label, wordlist_label, words, strategy_kwargs).
+
+    `label` is the name results are saved under: the strategy name, except for the LLM where it is the config's
+    run name (provider/model/sampling), so different LLM configurations never overwrite each other.
+    The LLM is wordlist-independent: one job per target per config, configs run one after another."""
     for target, wordlists in MATRIX.items():
         if target not in targets:
             continue
         for strategy in strategies:
             if strategy == "llm":
-                yield target, strategy, "none", []
+                for cfg in llm_configs:
+                    yield target, strategy, cfg.run_name(), "none", [], {"config": cfg}
                 continue
             for wl in wordlists:
                 words = [w for w in (WORDLISTS / f"{wl}.txt").read_text(encoding="utf-8").splitlines() if w]
-                yield target, strategy, wl, words
+                yield target, strategy, strategy, wl, words, {}
 
 
 def main():
@@ -118,33 +126,54 @@ def main():
     ap.add_argument("--out-dir", default="results/matrix")
     ap.add_argument("--resume", action="store_true",
                     help="skip runs whose output file already exists and is complete (same code and seeds assumed)")
+    ap.add_argument("--yes", action="store_true",
+                    help=f"confirm a large cloud-API LLM sweep (more than {MAX_UNCONFIRMED_CLOUD_RUNS} runs)")
+    add_llm_args(ap, multi=True)
     a = ap.parse_args()
+    load_env()                       # .env (git-ignored) -> environment; API keys never appear on the command line
 
     for name in a.targets:
         if not target_is_up(TARGETS[name]):
             sys.exit(f"Target '{name}' is not running ({TARGETS[name]['logs_url']}). Start it first (see the top of this file).")
-    if "llm" in a.strategies and not os.environ.get("ANTHROPIC_API_KEY"):
-        sys.exit("The 'llm' strategy needs ANTHROPIC_API_KEY in the environment.")
 
-    all_jobs = list(jobs(a.strategies, a.targets))
+    llm_configs = []
+    if "llm" in a.strategies:
+        try:
+            llm_configs = configs_from_args(a)
+            for cfg in llm_configs:
+                preflight(cfg)       # allowlist, key present, local server answering: no tokens spent
+        except LLMFatalError as e:
+            sys.exit(f"LLM setup error: {e}")
+        text, llm_runs = plan_text(llm_configs, len(a.targets), len(a.seeds), a.budget)
+        print(text, flush=True)
+        if needs_confirmation(llm_configs, llm_runs) and not a.yes:
+            sys.exit(f"{llm_runs} cloud-API runs will cost money. Re-run with --yes to confirm.")
+
+    all_jobs = list(jobs(a.strategies, a.targets, llm_configs))
     total = len(all_jobs) * len(a.seeds)
     n = 0
-    for target, strategy_name, wl, words in all_jobs:
+    for target, strategy_name, label, wl, words, kwargs in all_jobs:
         for seed in a.seeds:
             n += 1
             t = TARGETS[target]
-            if a.resume and is_complete(run_path(a.out_dir, target, strategy_name, wl, seed, a.budget), a.budget):
-                print(f"[{n}/{total}] skip (already complete): {run_path(a.out_dir, target, strategy_name, wl, seed, a.budget).name}")
+            if a.resume and is_complete(run_path(a.out_dir, target, label, wl, seed, a.budget), a.budget):
+                print(f"[{n}/{total}] skip (already complete): {run_path(a.out_dir, target, label, wl, seed, a.budget).name}")
                 continue
-            strat, records = run_with_retry(strategy_name, t, words, seed, a.budget)
+            try:
+                strat, records = run_with_retry(strategy_name, t, words, seed, a.budget, kwargs)
+            except LLMFatalError as e:
+                sys.exit(f"[{n}/{total}] LLM run aborted ({label}, seed {seed}): {e}\n"
+                         f"Nothing was saved for this run. Fix the cause and re-run with --resume.")
             path = save(records, target, strat.name, seed, a.budget, wordlist=wl,
                         out_dir=a.out_dir, params=getattr(strat, "params", None))
             s = summarize(records)
             extra = ""
             if strategy_name == "llm":
-                u = strat.usage
-                extra = (f" llm_calls={u['calls']} tokens={u['input_tokens']}+{u['output_tokens']} "
-                         f"fallbacks={u['fallback_payloads']}")
+                u, mt = strat.usage, strat.metrics()
+                cost = "n/a" if u["cost_usd"] is None else f"${u['cost_usd']:.4f}"
+                extra = (f" llm_calls={u['calls']} (topups={u['topup_calls']}) dups={u['duplicate_payloads']} tokens={u['input_tokens']}+{u['output_tokens']}"
+                         f" (={mt['total_tokens']:,}) fallbacks={u['fallback_payloads']} refusals={u['refusals']}"
+                         f" cost={cost} llm_time={mt['llm_time_s']}s")
             print(f"[{n}/{total}] {path.name}: sink_hits={s['sink_hits']} "
                   f"first_interesting={s['first_interesting']} "
                   f"distinct_outcomes={s['distinct_outcomes']} 500s={s['status_counts'].get(500, 0)}{extra}")
