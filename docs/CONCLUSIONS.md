@@ -8,7 +8,7 @@ All numbers below come from `results/summary.csv` (30 runs per cell, 1,000 reque
   re-running it over 30 seeds is the same fuzzer as Sprint 1.)
 - **Sprint 2: ML variants** - same mutations, but they *learn during the run* what works.
   `ml` = a gradient-boosting model picks the most promising payload. `bandit` = learns which mutation types pay off.
-- **Sprint 3: LLM variant** - built and tested offline, **not run yet** (see the last section).
+- **Sprint 3: LLM variant** - an LLM writes the payloads from the responses it sees, with no wordlist. **Run on Site A**; Sites B and C blocked (see the last section).
 
 **The three targets**
 - **Site A** - a hidden server error behind a chain of input checks (capped by the fuzzer's own mutations).
@@ -107,19 +107,26 @@ All five ML successes (and the bandit's one) were on the `informed` wordlist (th
 
 ---
 
-## Sprint 3 (to fill in)
+## Sprint 3: the LLM variant (Site A only so far)
 
-| | Base fuzzer | ML model | Bandit | LLM variant |
+Model: **Claude Haiku 5.5**, 10 seeds, 1,000 requests each, **no wordlist**. Figures: `make_figures_sprint3.py` -> `figures/fig9-fig10`.
+
+| Site A (90 runs for base/ML/bandit, 10 for LLM) | Base fuzzer | ML model | Bandit | **LLM** |
 |---|---|---|---|---|
-| Site A: runs that triggered the hidden error | 0 / 90 | 5 / 90 | 1 / 90 | _tbd_ |
-| Site B: requests that triggered the SQL error | 445 | 4,280 | 612 | _tbd_ |
-| Site C: runs that triggered `coupon_parser_crash` | 0 / 60 | 0 / 60 | 0 / 60 | _tbd_ |
-| Site C: runs that triggered `express_zero_division` | 0 / 60 | 1 / 60 | 0 / 60 | _tbd_ |
-| Site C tripwire (must stay 0) | 0 / 60 | 0 / 60 | 0 / 60 | _tbd_ |
-| Cost per run (API tokens) | none | none | none | _tbd_ |
+| Runs that triggered the hidden error (HTTP 500) | 0 / 90 | 5 / 90 | 1 / 90 | **10 / 10** |
+| Requests that reached the vulnerable code | ~1% | 9% | ~1% | **81%** |
+| Primary metric: outcome-coverage AUC (mean) | 6.15 | 6.12 | 6.17 | **7.63** |
+| Beats baseline on the pre-registered rule? | - | no | no | **yes (p < 0.001)** |
+| Cost per run (API) | none | none | none | ~$0.09 |
 
-The Site C row pair is the real test of the LLM: it can read "example: SAVE10" and "'standard' or 'express'" in the
-error messages, which no learner here can use. Rerun with:
-`uv run python scripts/run_matrix.py --strategies baseline ml bandit llm --seeds $(seq 42 71)`
-(the LLM needs `ANTHROPIC_API_KEY` and costs money; run a 100-request pilot first), then
+**The LLM is the first strategy in the project to clear the pre-registered bar** (p < 0.05 and A12 >= 0.64), and it does it on all three Site A wordlist cells with no wordlist of its own. It reads the rejection messages and reconstructs the `SEARCH:` format that the baseline and ML can only get from a human-supplied wordlist.
+
+![Site A: the four fuzzers](figures/fig9_sprint3_site_a.png)
+
+### Sites B and C: not scored (a finding, not just a failure)
+The LLM's injection payloads repeatedly drove the Site B and Site C servers to stop responding (about 75-80% of Site B requests timed out). The baseline and ML never did this. Once a server hangs the rest of the run is invalid, so B and C are excluded until the targets are hardened (reset the DB per request, add a query timeout). The denial-of-service behaviour is itself a result the other fuzzers did not produce.
+
+### To finish Sprint 3
+Harden Sites B and C, then rerun, plus the no-feedback control and a context-equalized baseline. Full checklist: `docs/SPRINT3_STATUS.md`. Rerun with:
+`uv run python scripts/run_matrix.py --strategies llm --llm-provider anthropic --seeds $(seq 42 71) --yes --resume`, then
 `uv run python scripts/compare_strategies.py --csv results/summary.csv > results/compare.txt`.

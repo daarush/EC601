@@ -135,16 +135,42 @@ def parse_payload_json(text: str) -> list:
     """Model text -> list of payload objects. Tolerates <think> blocks and prose around one JSON object."""
     text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S).strip()
     try:
-        obj = json.loads(text)
+        obj = json.loads(text, strict=False)              # strict=False: raw newlines/tabs inside strings are OK
     except ValueError:
         m = re.search(r"\{.*\}", text, flags=re.S)
         if not m:
             raise ValueError("no JSON object in model output")
-        obj = json.loads(m.group(0))
+        obj = json.loads(m.group(0), strict=False)
     items = obj.get("payloads") if isinstance(obj, dict) else obj
     if not isinstance(items, list):
         raise ValueError("model output has no 'payloads' list")
     return items
+
+
+def salvage_items(text: str) -> list | None:
+    """Payload list from a model that returned it as a (possibly malformed) JSON STRING.
+
+    Tries a normal parse first; if the string as a whole is broken (typically a badly escaped quote inside an
+    injection payload), recovers every individual {"fields": ...} object that still parses and drops the rest.
+    Returns None when nothing usable is found. Data only: json decoding, never eval."""
+    try:
+        return parse_payload_json(text)
+    except ValueError:
+        pass
+    dec = json.JSONDecoder(strict=False)
+    out, i = [], 0
+    while (j := text.find("{", i)) >= 0:
+        try:
+            obj, end = dec.raw_decode(text, j)
+        except ValueError:
+            i = j + 1
+            continue
+        if isinstance(obj, dict) and "fields" in obj:
+            out.append(obj)
+            i = end
+        else:
+            i = j + 1
+    return out or None
 
 
 # ------------------------------------------------------------------------------------------ config
@@ -366,15 +392,14 @@ class AnthropicClient(_Client):
             if block.get("type") == "tool_use" and block.get("name") == TOOL_NAME:
                 inp = block.get("input")
                 items = inp.get("payloads") if isinstance(inp, dict) else inp
+                raw = items
                 if isinstance(items, str):           # models sometimes return the array as a JSON string
-                    try:
-                        items = parse_payload_json(items)
-                    except ValueError:
-                        pass
+                    items = salvage_items(items)
                 if not isinstance(items, list):
                     shape = sorted(inp)[:5] if isinstance(inp, dict) else type(inp).__name__
+                    head = repr(raw[:80]) if isinstance(raw, str) else ""
                     raise ValueError(f"tool call has no 'payloads' list (input keys/type: {shape}; "
-                                     f"payloads type: {type(items).__name__})")
+                                     f"payloads type: {type(raw).__name__}) {head}")
                 return items, False
         raise ValueError("no submit_payloads tool call in the response")
 

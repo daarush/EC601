@@ -1,16 +1,87 @@
 # AI-Assisted Web Fuzzing
 
-EC 601 research project (Aarush Duvvuri). Does adding AI to a basic web fuzzer actually help? This repo builds one black-box HTTP fuzzer and compares a **mutation baseline**, a **learned prioritizer** (Sprint 2), and an **LLM-guided generator** (Sprint 3) on instrumented local targets, under fixed budgets and with server-side ground truth.
+EC 601 research project (Aarush Duvvuri). A controlled experiment that asks a simple question: **when you add "AI" to a web fuzzer, does it actually find more bugs, or just look like it does?**
 
-**Status: Sprint 1 (baseline and targets) complete. Sprint 2 (ML variant) is next.**
+## The question
 
-## Sprint 1 result in one picture
+A *fuzzer* finds bugs by throwing many automatically-generated inputs at a program and watching for ones that misbehave (a crash, an error, an injection). Classic fuzzers mutate inputs more or less at random. The recent claim is that adding machine learning, or a large language model, makes a fuzzer meaningfully smarter. That claim is usually shown with a flashy example, not a fair measurement.
 
-The same baseline fuzzer on the hard target (Site A) and the easy target (Site B), 5 seeds × 1,000 requests each. On Site A it never gets past the validation chain (0/5,000), and even a wordlist containing the secret token barely helps (3/5,000); a human reaches the sink 10/10.
+This project builds **one** black-box HTTP fuzzer, swaps only the part that decides *what to send next*, and measures four versions of it against each other under identical conditions.
+
+## Hypothesis
+
+> A fuzzer that **learns during the run** (ML) or **reasons about the responses** (an LLM) will find **more kinds of bugs, sooner**, than a plain random-mutation baseline, given the same request budget.
+
+The null hypothesis is that it makes no difference. The whole project is set up to give the hypothesis a fair chance to be true *and* a fair chance to be proven false, and to report whichever actually happens.
+
+## How the experiment works
+
+Every version runs the exact same loop, so any difference is due to the decision strategy and nothing else:
+
+1. **Pick a payload**, send it as one HTTP request to a target site.
+2. **See only what an outside attacker would see:** the response status code and body text. Never the source code, never the server's internal state.
+3. **Repeat** until the budget is spent (**1,000 requests per run**).
+
+Three things make it a fair test rather than a demo:
+
+- **Black-box with hidden ground truth.** While it runs, the fuzzer sees only HTTP responses. Separately, each target secretly logs what *really* happened for every request (how deep into the code it got, whether it reached the vulnerable line, which outcome it caused), tagged by a correlation ID. That hidden log is used only afterward, to score the run. The fuzzer can never peek at it.
+- **Identical budgets and seeds.** Every strategy gets the same 1,000 requests and the same random seeds (42-71, 30 of them), so they are compared on equal footing.
+- **A metric and decision rule fixed *before* running.** The primary metric is **outcome-coverage**: how many *distinct kinds* of server behaviour the fuzzer discovers, and how early (area under the discovery curve). A version only counts as "better" if it clears a pre-set statistical bar (Mann-Whitney p < 0.05 **and** a Vargha-Delaney effect size A12 >= 0.64). Writing the rule down first stops us from cherry-picking a flattering result afterward.
+
+## The four fuzzers
+
+All four share the same loop above. They differ only in how they choose the next payload.
+
+| Fuzzer | Sprint | How it chooses payloads | What it knows going in |
+|---|---|---|---|
+| **Baseline** | 1 | Random mutations of a seed request, drawing tokens from a **wordlist**. No learning. | Only the wordlist it is handed. |
+| **ML scorer** | 2 | Generates 20 candidate mutations each turn; a gradient-boosting model, **trained live on this run's responses**, picks the most promising one. | Nothing; learns from responses. |
+| **Bandit** | 2 | **Thompson sampling** learns which (field, mutation-type) pairs tend to pay off. | Nothing; learns from responses. |
+| **LLM generator** | 3 | An **LLM writes the payloads**, reading the rejection messages it gets back and adapting. **No wordlist.** | Its own general knowledge of web attacks. |
+
+The baseline and the two learners (ML, bandit) can only reshuffle tokens they are given or that they mutate. The LLM is the only one that can *read an error message and invent the format it asks for*.
+
+## The three targets
+
+The fuzzers are tested against three local, intentionally-vulnerable web apps of increasing difficulty. Each logs server-side ground truth by correlation ID.
+
+| Target | Port | What it is | The bug(s) to find |
+|---|---|---|---|
+| **Site A** (`flask_app`) | 5000 | **Hard.** A chain of input checks guards the vulnerable code. You must send a request shaped like `SEARCH:<arg>` to get past them. | A hidden server crash (HTTP 500) reachable only after the validation chain. |
+| **Site B** (`vuln_site`) | 5001 | **Easy.** A search endpoint with almost no validation. | A real SQL injection via the `q` parameter. |
+| **Site C** (`shop`) | 5002 | **Realistic.** A checkout API where fields depend on each other (postal code depends on country, etc.). | SQL injection, a coupon-parser crash (needs the token `SAVE`), a divide-by-zero (needs `express` + quantity 10), and one **tripwire** bug that must *never* fire (a check that the test isn't leaking). |
+
+Site A is the key test: a fuzzer that can't discover the `SEARCH:` format never reaches the bug at all. Site C was built deliberately to leave room for a smart fuzzer to win, and is calibrated on the baseline then frozen (hash-checked by a test) before any learner runs against it ([docs/SITE_C.md](docs/SITE_C.md)).
+
+## Results by sprint
+
+One figure per sprint; the rest live in `docs/figures/` and the linked reports. Plain-language running summary across all three: [docs/CONCLUSIONS.md](docs/CONCLUSIONS.md).
+
+### Sprint 1 - baseline and targets
+
+The baseline fuzzer on the hard target (Site A) vs the easy one (Site B), 5 seeds x 1,000 requests each. On Site A it **never** gets past the validation chain (0 / 5,000), and even a wordlist containing the secret token barely helps (3 / 5,000); a human who knows the format reaches the bug 10/10. Site B's injection, by contrast, is found in about 65 requests. **Takeaway: the hard target is genuinely hard, and random mutation alone cannot crack it.**
 
 ![Site A vs Site B](docs/figures/fig2_site_a_vs_b.png)
 
-Details, tables, and caveats: [docs/SPRINT1.md](docs/SPRINT1.md), Section 7.
+Design, the pre-registered metric and decision rule: [docs/SPRINT1.md](docs/SPRINT1.md) (other figures: `fig1`, `fig3`, `fig4`). Slides: [docs/slides/Sprint1 - Slides.pdf](docs/slides/).
+
+### Sprint 2 - do the learners help?
+
+The ML scorer and the bandit learn online from the target's responses. They send **more** requests that reach the vulnerable code (left panel), but find **no more kinds of behaviour** (right panel): **0 of 12** comparisons beat the baseline on the pre-registered metric, across all three targets, including Site C which was built to leave room to win. **Takeaway: learning to aim better is not the same as finding more, and under a fair test the learners did not clear the bar.**
+
+![Reach vs coverage](docs/figures/fig5_sprint2_reach_vs_coverage.png)
+
+Results, interpretation, deviations: [docs/SPRINT2.md](docs/SPRINT2.md) (other figures: `fig6`, `fig7`). Slides: [docs/slides/Sprint2 - Slides.pdf](docs/slides/).
+
+### Sprint 3 - the LLM generator (latest)
+
+Given **no wordlist**, the LLM reads Site A's rejection messages, reconstructs the `SEARCH:` format the baseline and ML could only get from a human, and triggers the hidden bug in **every run (10/10)**. It is the **first strategy in the project to clear the pre-registered bar** (p < 0.001). **Takeaway: the thing that finally helped was reasoning about the error messages, which only the LLM can do.** Caveat: this is Site A only. On Sites B and C the LLM's injection payloads took the target servers down, so those runs are excluded until the targets are hardened (that denial-of-service is itself a finding the other fuzzers never produced).
+
+![Site A: the four fuzzers](docs/figures/fig9_sprint3_site_a.png)
+
+Full detail, caveats, and the Sites B/C story: [docs/SPRINT3_STATUS.md](docs/SPRINT3_STATUS.md) (other figure: `fig10`). Slides: [docs/slides/Sprint3 - Slides.pdf](docs/slides/).
+
+---
 
 ## Quickstart
 
@@ -24,90 +95,100 @@ git clone https://github.com/daarush/EC601.git && cd EC601
 uv sync                    # creates .venv from uv.lock
 uv run pytest -q           # unit tests (all should pass)
 
-# 3. Start the two targets (one terminal each)
-uv run python targets/flask_app/app.py     # Site A, hard target, port 5000
-uv run python targets/vuln_site/app.py     # Site B, easy target, port 5001
+# 3. Start the three targets (one terminal each)
+uv run python targets/flask_app/app.py     # Site A, port 5000
+uv run python targets/vuln_site/app.py     # Site B, port 5001
+uv run python targets/shop_site/app.py     # Site C, port 5002
 
-# 4. Run the baseline
-uv run python -m fuzzer run --target flask_app --budget 200 --seed 42
-uv run python -m fuzzer run --target flask_app --budget 1000 --seed 42 --wordlist data/wordlists/informed.txt
+# 4. Run a strategy (baseline / ml / bandit / llm)
+uv run python -m fuzzer run --target flask_app --strategy baseline --budget 1000 --seed 42
+uv run python -m fuzzer run --target flask_app --strategy ml       --budget 1000 --seed 42
 
-# 5. Cheapest test: 10 hand-written payloads against Site A
-uv run python scripts/cheapest_test.py
+# 5. LLM variant (needs a key in .env; see the LLM section below)
+uv run python -m fuzzer llm-check --llm-provider anthropic            # one tiny request, prints latency/tokens/cost
+uv run python -m fuzzer run --target flask_app --strategy llm --budget 1000 --seed 42
 ```
 
-Each run writes `results/run_<target>_<strategy>_<wordlist>_s<seed>_b<budget>.json` (every request, its response, and the server-side ground truth joined by correlation ID; the wordlist is also stored in the file's `meta`). Sprint 1's original 12 runs predate the wordlist naming and keep their old filenames.
+Each run writes `results/run_<target>_<strategy>[_<wordlist>]_s<seed>_b<budget>.json` (every request, its response, and the hidden ground truth joined by correlation ID). LLM runs encode the provider, model and sampling settings in the filename so configurations never overwrite each other.
 
-### Clean baseline matrix (Sprint 1 results)
+## The LLM variant in practice
 
-Every wordlist at the same budget over 5 seeds, written to `results/matrix/`. The committed files are the Sprint 1 baseline. To regenerate (start both targets first):
+Three providers sit behind one interface (`fuzzer/llm_providers.py`): **`anthropic`**, **`openai`**, and **`local`** (a llama.cpp server on your own machine). Full usage: **[docs/LLM_HARNESS.md](docs/LLM_HARNESS.md)**.
 
-```bash
-uv run python scripts/run_matrix.py
-uv run python scripts/summarize_results.py results/matrix
-```
+- **Black-box**, like every other strategy: the model sees only status codes and response text.
+- **Security.** Each provider is locked to its own host (local is 127.0.0.1 only); redirects are never followed; keys come only from `.env` and never reach run files or logs; an HTTP 4xx aborts the run instead of silently falling back to the baseline.
+- **Cost logged.** Tokens, latency, and (with prices in `.env`) dollars are saved per run; `scripts/compare_strategies.py` prints a cost-and-efficiency table.
+- **Model discovery.** `uv run python -m fuzzer llm-models` lists the models your key can use; `ANTHROPIC_MODEL=auto` picks one for you.
 
-### CLI options
+Copy `.env.example` to `.env` (git-ignored) and fill in only the providers you will use.
+
+## CLI options
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--target` | required | `flask_app` (Site A) or `vuln_site` (Site B) |
-| `--strategy` | `baseline` | `baseline`; `ml` is Sprint 2 work in progress |
+| `--target` | required | `flask_app` (A), `vuln_site` (B), `shop` (C) |
+| `--strategy` | `baseline` | `baseline`, `ml`, `bandit`, `llm` |
 | `--budget` | 1000 | Exact number of requests |
-| `--seed` | 42 | Random seed (same seed gives the same payload sequence) |
-| `--wordlist` | `data/wordlists/mini.txt` | See wordlists below |
+| `--seed` | 42 | Random seed (same seed = same payload sequence for the non-LLM strategies) |
+| `--wordlist` | `data/wordlists/mini.txt` | Ignored by `llm` (it gets no wordlist) |
 | `--out-dir` | `results` | Where the run JSON is written |
+| `--llm-*` | - | Provider, model, sampling, feedback, batch size, prices (see `docs/LLM_HARNESS.md`) |
 
-| Wordlist | Contents |
-|---|---|
-| `mini.txt` | Generic attack tokens; knows nothing about the target |
-| `mini_token.txt` | `mini.txt` plus one line, the secret `SEARCH:` token (the clean "informed" control) |
-| `informed.txt` | Legacy Sprint 1 list: smaller and different from `mini.txt` (8 entries, no bare `'`), includes the complete query `SEARCH:hello` |
+Commands: `run`, `llm-check` (test a provider), `llm-models` (list available models). `scripts/run_matrix.py` runs the full seed matrix; `scripts/compare_strategies.py` scores every strategy against the baseline.
 
-### Regenerate tables and figures
+## Reproduce the experiment
 
 ```bash
-uv run python scripts/summarize_results.py results/matrix     # prints tables to stdout
-uv run --with matplotlib python scripts/make_figures.py       # writes docs/figures/ from results/matrix
+uv run pytest -q
+uv run python scripts/freeze_check.py          # Site C unchanged since its freeze
+
+# the full matrix (start all three targets first), then the comparison
+uv run python scripts/run_matrix.py --strategies baseline ml bandit --seeds $(seq 42 71) --resume
+uv run python scripts/run_matrix.py --strategies llm --llm-provider anthropic --seeds $(seq 42 71) --yes --resume
+uv run python scripts/compare_strategies.py --csv results/summary.csv > results/compare.txt
+
+# figures
+uv run --with matplotlib python scripts/make_figures.py                            # fig1-fig4  (Sprint 1)
+uv run --with matplotlib --with pandas python scripts/make_figures_sprint2.py      # fig5-fig8  (Sprint 2)
+uv run --with matplotlib --with pandas python scripts/make_figures_sprint3.py      # fig9-fig10 (Sprint 3)
 ```
 
-## The two targets
-
-| | Site A (`flask_app`, :5000) | Site B (`vuln_site`, :5001) |
-|---|---|---|
-| Role | Hard: 7 validation checks before the sink | Easy: sanity check |
-| Bug | `'` in the query after a valid `SEARCH:` prefix returns 500 | SQL injection via `q`; quote or null byte returns 500 |
-
-Both targets log each request server-side with a correlation ID; the fuzzer only sees HTTP responses while running.
+The raw per-run JSON (`results/matrix/` and friends, hundreds of MB) is **not** committed; `results/summary.csv` holds one small row per run and `results/compare.txt` the scored tables.
 
 ## Repository layout
 
 ```
 fuzzer/        core loop, mutators, strategies, CLI (python -m fuzzer)
-targets/       flask_app (Site A) and vuln_site (Site B), with server logs
-scripts/       cheapest_test.py, run_matrix.py, summarize_results.py, make_figures.py, verify_dvwa.sh, verify_llm_api.py
-data/wordlists mini.txt, mini_token.txt, informed.txt
+               llm_providers.py / llm_strategy.py / llm_cli.py = the LLM variant
+targets/       flask_app (A), vuln_site (B), shop_site (C), each with server logs
+scripts/       run_matrix, compare_strategies, summarize_results, freeze_check,
+               cheapest_test, make_figures[_sprint2|_sprint3], verify_dvwa.sh
+data/wordlists mini.txt, mini_token.txt, informed.txt, shop_docs.txt
 tests/         pytest suite
-results/       raw per-run JSON logs (results/matrix/ for the clean baseline matrix)
-docs/          SPRINT1.md, TEAM.md, AI-Review-Log.md, Faculty-List.md, figures/
+results/       summary.csv + compare.txt committed; raw run folders are git-ignored
+docs/          sprint reports, CONCLUSIONS, SITE_C, LLM_HARNESS, figures/, slides/
+trash/         quarantined files (git-ignored; safe to delete once you're sure)
 ```
 
 ## Documentation
 
 | File | What it is |
 |---|---|
-| [docs/SPRINT1.md](docs/SPRINT1.md) | Plan, user stories, feasibility, tooling, evaluation, related work, Sprint 1 results |
-| [docs/TEAM.md](docs/TEAM.md) | Team agreement (solo) and code workflow |
-| [docs/AI-Review-Log.md](docs/AI-Review-Log.md) | Two-AI review of the plan |
-| [docs/Faculty-List.md](docs/Faculty-List.md) | BU faculty and specific questions |
+| [docs/CONCLUSIONS.md](docs/CONCLUSIONS.md) | Running, plain-language summary across all sprints |
+| [docs/SPRINT1.md](docs/SPRINT1.md) | Baseline, the first two targets, pre-registered metric and decision rule |
+| [docs/SPRINT2.md](docs/SPRINT2.md) | ML scorer and bandit vs baseline on Sites A, B, C |
+| [docs/SPRINT3_STATUS.md](docs/SPRINT3_STATUS.md) | Sprint 3: the LLM harness, Site A result, the Sites B/C failure, and what's left |
+| [docs/LLM_HARNESS.md](docs/LLM_HARNESS.md) | How to run the LLM variant: providers, options, cost, security |
+| [docs/SITE_C.md](docs/SITE_C.md) | Site C design, planted bugs, freeze, and predictions |
+| [docs/slides/](docs/slides/) | Sprint 1, 2, 3 presentation decks (PDF; Sprint 3 also as editable .pptx) |
+| [docs/TEAM.md](docs/TEAM.md) · [docs/Faculty-List.md](docs/Faculty-List.md) · [docs/AI-Review-Log.md](docs/AI-Review-Log.md) | Course administration and review log |
 
 ## Safety
 
-The fuzzer refuses any target that is not `localhost` / `127.0.0.1`. Only test systems you own or are authorized to test. API keys live in `.env` (never committed); copy `.env.example` to start.
+The fuzzer refuses any target that is not `localhost` / `127.0.0.1`, and the LLM providers refuse any non-local host beyond their own API. Only test systems you own or are authorized to test. The LLM sees synthetic local-target data only; do not point it at a real system. API keys live in `.env` (never committed).
 
 ## Roadmap
 
-- **Sprint 1 (done):** baseline fuzzer, two instrumented targets, oracle, harness, cheapest test.
-- **Sprint 2:** classical ML prioritizer, compared against the baseline under identical budgets.
-- **Sprint 3:** LLM-guided batched payload generation with cost logging.
-- **Then:** full experiment matrix (30+ seeds, Mann-Whitney U and A12) and written report.
+- **Sprints 1-3 (built):** baseline, ML scorer, bandit, LLM generator; three instrumented targets; oracle; harness; cost logging; ~210 tests.
+- **Next:** make Sites B and C survive the LLM's payloads, run the full 3-site / 30-seed matrix plus a no-feedback control, add a context-equalized baseline, and write `docs/SPRINT3.md`. Details in [docs/SPRINT3_STATUS.md](docs/SPRINT3_STATUS.md).
+- **Later:** benchmark against an industry-standard fuzzer (AFL++) and try other models.

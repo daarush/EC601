@@ -99,6 +99,18 @@ def build_schema(field_names: list[str], batch_size: int) -> dict:
     }
 
 
+def _sendable(v) -> tuple[str, bool]:
+    """Value as a string HTTP can carry. Lone UTF-16 surrogates (e.g. a model's '\\ud800' fuzz string) cannot be
+    encoded as UTF-8 and crash the request, so they become U+FFFD. Valid surrogate pairs become the real character.
+    Returns (value, changed)."""
+    s = str(v)
+    try:
+        s.encode("utf-8")
+        return s, False
+    except UnicodeEncodeError:
+        return s.encode("utf-16", "surrogatepass").decode("utf-16", "replace"), True
+
+
 def _clip(s, n):
     s = str(s)
     return s if len(s) <= n else s[:n] + "..."
@@ -145,7 +157,8 @@ class LLMStrategy:
                           cached_input_tokens=0, latency_ms=0.0, server_prompt_ms=0.0, server_gen_ms=0.0,
                           proposed_payloads=0, valid_payloads=0, surplus_payloads=0, invalid_payloads=0,
                           duplicate_payloads=0,
-                          fallback_payloads=0, failed_calls=0, refusals=0, retries=0,
+                          fallback_payloads=0, failed_calls=0, refusals=0, retries=0, short_rounds=0,
+                          empty_rounds=0, sanitized_values=0,
                           cost_usd=0.0 if self.priced else None)
         self.transcript: list[dict] = []
         self.example_prompt: str | None = None
@@ -255,7 +268,16 @@ class LLMStrategy:
             got += new
         self.transcript[-1]["intents"] = [self._intents.get(json.dumps(p, sort_keys=True), "") for p in got]
         self._queue.extend(got)
-        while len(self._queue) < want:               # only what is STILL missing comes from the baseline mutator
+        if got:
+            # A short batch just means the next LLM round comes sooner. No baseline payloads are mixed in.
+            # (Sprint 3 main run v1 filled the gap with mutations: 11-31% of 'LLM' requests were baseline.)
+            if len(got) < want:
+                self.usage["short_rounds"] += 1
+            return
+        # Nothing usable this round (failed call, refusal, or only repeats even after re-asking): one batch from the
+        # baseline mutator keeps the run moving. Counted, and reported as fallback_payloads / empty_rounds.
+        self.usage["empty_rounds"] += 1
+        while len(self._queue) < want:
             self._queue.append(mutate_request(self.seed_request, self.rng, self.words))
             self.usage["fallback_payloads"] += 1
 
@@ -319,7 +341,11 @@ class LLMStrategy:
             if not isinstance(fields, dict) or set(fields) != keys:
                 self.usage["invalid_payloads"] += 1
                 continue
-            payload = {k: str(v)[:MAX_VALUE_LEN] for k, v in fields.items()}
+            payload = {}
+            for k, v in fields.items():
+                v, changed = _sendable(v)
+                self.usage["sanitized_values"] += changed
+                payload[k] = v[:MAX_VALUE_LEN]
             key = json.dumps(payload, sort_keys=True)
             if key in self._sent:
                 self.usage["duplicate_payloads"] += 1

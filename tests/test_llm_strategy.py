@@ -115,6 +115,41 @@ def test_fallback_only_after_topups_are_exhausted():
     assert llm.calls == 1 + llm_strategy.MAX_TOPUPS and s.usage["fallback_payloads"] == 3
 
 
+def test_lone_surrogates_are_made_sendable_and_counted():
+    lone, pair = json.loads('"a\\ud800b"'), json.loads('"\\ud83d\\ude00"')     # as the JSON decoder yields them
+    s = LLMStrategy(SEED_REQ, WORDS, 1, llm=FakeLLM([[item(lone, "ok"), item("x@y.z", pair)]]), batch_size=2)
+    s.next_payload()
+    p1, p2 = s.next_payload(), s.next_payload()
+    assert p1["username"] == "a�b" and p2["query"] == "\U0001F600"
+    for p in (p1, p2):
+        str(httpx.QueryParams(p))                            # the exact call that crashed on Site B
+        json.dumps(p, ensure_ascii=False).encode("utf-8")
+    assert s.usage["sanitized_values"] == 1
+
+
+def test_partial_rounds_never_mix_in_baseline_payloads():
+    one_new_then_repeats = [[item("a@b.com", "x")]] + [[item("a@b.com", "x")]] * llm_strategy.MAX_TOPUPS
+    llm = FakeLLM(one_new_then_repeats)                     # afterwards FakeLLM returns fresh payloads
+    s = LLMStrategy(SEED_REQ, WORDS, 1, llm=llm, batch_size=4)
+    s.next_payload()
+    got = [s.next_payload() for _ in range(5)]
+    assert got[0] == {"username": "a@b.com", "query": "x"}
+    assert s.usage["fallback_payloads"] == 0 and s.usage["short_rounds"] == 1
+    assert llm.calls == 1 + llm_strategy.MAX_TOPUPS + 1        # the short round was followed by a new LLM round
+
+
+def test_budget_is_exactly_spent_with_short_rounds():
+    class Trickle(FakeLLM):                                   # a model that only ever produces 1 new payload
+        def __call__(self, system, user, schema):
+            self.calls += 1
+            return [item(f"t{self.calls}@x.com", "q")], {"input_tokens": 1, "output_tokens": 1}
+    client = httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(400, json={"error": "no"}, headers={"X-Correlation-ID": "c"})))
+    s = LLMStrategy(SEED_REQ, WORDS, 1, llm=Trickle(), batch_size=5)
+    records = run(dict(url="http://127.0.0.1:1/x", kind="json", seed_request=SEED_REQ), s, 12, client=client)
+    assert len(records) == 12 and s.usage["fallback_payloads"] == 0
+
+
 def test_no_topup_after_a_refusal():
     class Refuser(FakeLLM):
         def __call__(self, system, user, schema):

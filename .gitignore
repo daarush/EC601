@@ -23,7 +23,16 @@ build/
 # OS
 .DS_Store
 
-# Runtime output (target server logs). results/ IS committed on purpose.
+# Runtime output (target server logs).
 server_log*.json*
 
+# Raw per-run JSON (hundreds of MB). Only results/summary.csv and results/compare.txt
+# are committed; everything else under results/ stays local.
 results/matrix/
+results/matrix_llm_v1/
+results/matrix_llm_hung/
+results/pilot/
+results/run_*.json
+
+# Quarantined files (moved here instead of deleting). Safe to delete once you're sure.
+trash/

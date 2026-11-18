@@ -525,6 +525,29 @@ def test_anthropic_tolerates_stringified_or_bare_payload_lists(monkeypatch, tool
     assert items == [{"fields": {"username": "a", "query": "b"}, "intent": "i"}]
 
 
+def test_salvage_recovers_payloads_from_a_broken_string():
+    good1 = '{"fields": {"q": "1\' OR \'1\'=\'1", "limit": "10"}, "intent": "sqli"}'
+    broken = '{"fields": {"q": "a\\x" "bad", "limit": "1"}, "intent": "oops"}'        # invalid JSON object
+    good2 = '{"fields": {"q": "line1\nline2", "limit": "5"}, "intent": "raw newline"}'   # raw newline in string
+    text = "[" + ", ".join([good1, broken, good2]) + "]"
+    with pytest.raises(ValueError):
+        json.loads(text)                                                    # the whole string is not valid JSON
+    items = lp.salvage_items(text)
+    assert [it["intent"] for it in items] == ["sqli", "raw newline"]
+    assert lp.salvage_items("not json at all") is None
+    assert lp.salvage_items("[]") == []
+
+
+def test_anthropic_uses_salvaged_items_from_a_malformed_string(monkeypatch):
+    s = '[{"fields": {"username": "a", "query": "b"}, "intent": "i"}, {"fields": {"username": "x" "y"}}]'
+    body = {"stop_reason": "tool_use", "usage": {"input_tokens": 1, "output_tokens": 1},
+            "content": [{"type": "tool_use", "name": "submit_payloads", "input": {"payloads": s}}]}
+    c = wire(AnthropicClient(config=LLMConfig(provider="anthropic", model="m"), api_key=KEY),
+             lambda r: httpx.Response(200, json=body), monkeypatch)
+    items, _ = c("s", "u", SCHEMA)
+    assert items == [{"fields": {"username": "a", "query": "b"}, "intent": "i"}]
+
+
 def test_anthropic_bad_shape_error_names_the_shape(monkeypatch):
     body = {"stop_reason": "tool_use", "usage": {},
             "content": [{"type": "tool_use", "name": "submit_payloads", "input": {"items": []}}]}
