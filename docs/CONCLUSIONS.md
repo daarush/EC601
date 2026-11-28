@@ -1,6 +1,38 @@
-# Conclusions (running summary across sprints)
+# Conclusions (final, Sprints 1-3)
 
-Plain-language results. Details and statistics: `docs/SPRINT1.md`, `docs/SPRINT2.md`, `docs/SITE_C.md`, `results/compare.txt`.
+Details and statistics: `docs/SPRINT1.md`, `docs/SPRINT2.md`, `docs/SPRINT3.md`, `docs/SITE_C.md`, `results/compare.txt`.
+
+## Final verdict
+
+Pre-registered rule: a variant HELPS if Mann-Whitney p < 0.05 and A12 >= 0.64 on outcome-coverage AUC vs the baseline, per cell.
+
+| Strategy | Site A (3 cells) | Site B (1 cell) | Site C (2 cells) | Verdict |
+|---|---|---|---|---|
+| ML scorer | no difference x3 | no difference | no difference x2 | **0 / 6 HELPS** |
+| Bandit | no difference x3 | no difference | no difference x2 | **0 / 6 HELPS** |
+| LLM (strict shape, pre-registered) | **HELPS x3** (A12 0.86-1.00, p <= 0.0008) | HURTS (A12 0.00) | HURTS x2 (A12 0.10) | **3 / 6 HELPS, 3 / 6 HURTS** |
+| LLM (free shape, exploratory, 10 seeds) | not run | tie (A12 0.51) | **HELPS x2** (A12 0.95-0.97) | not pre-registered |
+
+Bug-level results (runs that triggered the bug):
+
+| Bug | Baseline | ML | Bandit | LLM (strict) |
+|---|---|---|---|---|
+| Site A hidden 500 | 0 / 90 | 5 / 90 | 1 / 90 | **10 / 10** |
+| Site B SQL injection | 30 / 30 | 30 / 30 | 30 / 30 | 30 / 30 |
+| Site C SQL injection | 50 / 60 | 48 / 60 | 48 / 60 | **30 / 30** |
+| Site C coupon crash (`SAVE`) | 0 / 60 | 0 / 60 | 0 / 60 | 0 / 30 |
+| Site C express zero-division | 0 / 60 | 1 / 60 | 0 / 60 | 1 / 30 |
+| Site C tripwire (must be 0) | 0 / 60 | 0 / 60 | 0 / 60 | 0 / 30 |
+
+**Answer to the research question.** Online-learning variants (ML scorer, bandit) do not find more kinds of behaviour or find them sooner on any target; the ML scorer only increases sink reach and repeat triggers. The LLM is the only strategy to clear the pre-registered bar: decisively on Site A, where the bug sits behind a format that must be inferred from error messages. On B and C its pre-registered loss is attributable to the strict payload schema (it cannot produce missing-field / wrong-type outcomes); the exploratory free-shape run reverses Site C and ties Site B. The LLM is consistently faster to first interesting response and deeper (higher sink rate) on every site. Cost: $15.25 for 90 runs.
+
+**Limits.** Synthetic, author-built targets; one LLM (Claude Haiku 5.5); Site A LLM n = 10; free shape is post-hoc.
+
+---
+
+## Sprint-by-sprint record
+
+The sections below are the record as written at the end of each sprint.
 All numbers below come from `results/summary.csv` (30 runs per cell, 1,000 requests per run, seeds 42-71).
 
 **The fuzzers being compared**
@@ -8,7 +40,7 @@ All numbers below come from `results/summary.csv` (30 runs per cell, 1,000 reque
   re-running it over 30 seeds is the same fuzzer as Sprint 1.)
 - **Sprint 2: ML variants** - same mutations, but they *learn during the run* what works.
   `ml` = a gradient-boosting model picks the most promising payload. `bandit` = learns which mutation types pay off.
-- **Sprint 3: LLM variant** - an LLM writes the payloads from the responses it sees, with no wordlist. Run on all three sites (see the last section).
+- **Sprint 3: LLM variant** - an LLM writes the payloads from the responses it sees, with no wordlist. Run on all three sites.
 
 **The three targets**
 - **Site A** - a hidden server error behind a chain of input checks (capped by the fuzzer's own mutations).
@@ -18,7 +50,7 @@ All numbers below come from `results/summary.csv` (30 runs per cell, 1,000 reque
 
 ---
 
-## The short answer
+## Sprint 2: do the ML variants help?
 
 **The ML variants reach the vulnerable code more often, but they do not find more kinds of problems, and they do not
 find them sooner.** This held on all three targets, including Site C, which was designed so a better fuzzer *could* win.
@@ -109,7 +141,7 @@ All five ML successes (and the bandit's one) were on the `informed` wordlist (th
 
 ## Sprint 3: the LLM variant
 
-Model: **Claude Haiku 5.5**, 10 seeds, 1,000 requests each, **no wordlist**. Figures: `make_figures_sprint3.py` -> `figures/fig9-fig10`.
+Model: **Claude Haiku 5.5**, 10 seeds, 1,000 requests each, **no wordlist**. Figures: `make_figures_sprint3.py` -> `figures/fig9-fig13`.
 
 | Site A (90 runs for base/ML/bandit, 10 for LLM) | Base fuzzer | ML model | Bandit | **LLM** |
 |---|---|---|---|---|
@@ -146,4 +178,4 @@ Same model, but allowed to leave fields out and send non-string values (`--llm-s
 It now reaches the "missing field" / "wrong type" responses in every run and keeps its lead on speed and depth. Site B is a tie because every fuzzer finds all 4 of its outcomes. The pre-registered B/C verdict stays HURTS; this result says why. Not yet run on Site A.
 
 ### What is left
-Pre-register free shape and run it on all three sites with 30 seeds, the no-feedback control, a context-equalized baseline, and Site A to 30 seeds. Checklist: `docs/SPRINT3_STATUS.md`.
+Pre-register free shape and run it on all three sites with 30 seeds, the no-feedback control, a context-equalized baseline, and Site A to 30 seeds. See `docs/SPRINT3.md` section 8.

@@ -1,3 +1,5 @@
+> **Archived.** Working handoff notes from during Sprint 3, kept for the record. Some sections (e.g. "Results so far (Site A only)") are out of date. The final Sprint 3 report is [../SPRINT3.md](../SPRINT3.md); final results are in [../CONCLUSIONS.md](../CONCLUSIONS.md).
+
 # Sprint 3 status and handoff
 
 Last updated: 2026-11-21. Repo: `C:\Users\dksaa\Desktop\BU\EC 601\EC601`.
@@ -5,7 +7,7 @@ Sprint 3 goal: run the LLM fuzzer variant and compare it against the Sprint 2 ba
 and compare LLMs against each other.
 
 ## TL;DR of where things stand
-- **LLM harness is built, tested, and working.** 222 tests: `uv run pytest -q` gives 221 passed, 1 skipped (the Sprint 2 figure test skips when matplotlib is not installed; with `--with matplotlib` all 222 pass).
+- **LLM harness is built, tested, and working.** 227 tests: `uv run pytest -q` gives 221 passed, 1 skipped (the 6-test Sprint 2 figure module skips without matplotlib; `uv run --with matplotlib --with pandas pytest -q` gives 227 passed).
 - **Only Anthropic is available** (professor's key). No OpenAI key, no local llama.cpp model. Model = `auto` -> `claude-haiku-5-5`.
 - **Site A is done and the result is strong.** 10 clean LLM runs. The LLM is the FIRST strategy in the whole project to beat the baseline on the primary metric.
 - **Sites B and C: done (2026-11-21), 30 clean seeds each, LLM HURTS on the primary metric** (A12 0.00 on B, 0.10 on C)

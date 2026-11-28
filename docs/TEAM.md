@@ -1,7 +1,7 @@
 # TEAM.md
 
 ## Team Composition
-Solo project. Aarush Duvvuri is the sole contributor (aarush@bu.edu).
+Solo project. Aarush Duvvuri is the sole human contributor (aarush@bu.edu), working with AI assistants as the course requires (see below).
 
 ## Roles
 | Role | Owner |
@@ -9,6 +9,14 @@ Solo project. Aarush Duvvuri is the sole contributor (aarush@bu.edu).
 | Sprint lead | Aarush (rotation N/A for a solo team) |
 | Implementation, testing, documentation | Aarush |
 | Code review | Self-review checklist + AI review (see below) |
+
+## AI contributors
+| Contributor | What it did |
+|---|---|
+| **Claude** (Anthropic; Claude Sonnet 5.5 and Claude Opus 5.5, via claude.ai with repo access) | Plan review and critique; code for the fuzzer, strategies, LLM harness, targets, tests and scripts; analysis and statistics; figures; documentation; repo audits and final reorganization. Credited in commits with a `Co-Authored-By: Claude` trailer where it wrote the change. |
+| **Qwen** (Qwen 3.8-Max) | Independent critique of the Sprint 1 plan ([AI-Review-Log.md](AI-Review-Log.md)). |
+
+All AI output was reviewed, run and accepted by Aarush, who is responsible for the final code and results. The LLM used *inside* the experiment (Claude Haiku 5.5, the fuzzer's payload generator) is a test subject, not a contributor.
 
 ## Cadence
 - Work sessions: self-directed, targeting at least 10 hours per week.

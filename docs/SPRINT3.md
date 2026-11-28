@@ -9,7 +9,7 @@ Short version:
   and **ties it on Site B**, where every fuzzer already finds all 4 outcomes. So the B/C loss was mostly the harness,
   not the model. This follow-up was chosen after seeing the data, so it does not replace the pre-registered verdict.
 
-Running status and handoff notes: [SPRINT3_STATUS.md](SPRINT3_STATUS.md). Harness usage: [LLM_HARNESS.md](LLM_HARNESS.md).
+Working notes kept during the sprint (superseded by this report): [archive/SPRINT3_STATUS.md](archive/SPRINT3_STATUS.md). Harness usage: [LLM_HARNESS.md](LLM_HARNESS.md).
 
 ## 1. What was built
 

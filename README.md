@@ -1,194 +1,146 @@
 # AI-Assisted Web Fuzzing
 
-EC 601 research project (Aarush Duvvuri). A controlled experiment that asks a simple question: **when you add "AI" to a web fuzzer, does it actually find more bugs, or just look like it does?**
+EC 601 research project by Aarush Duvvuri. A controlled experiment that asks one question:
 
-## The question
+> **When you add "AI" to a web fuzzer, does it actually find more bugs, or does it just look like it does?**
 
-A *fuzzer* finds bugs by throwing many automatically-generated inputs at a program and watching for ones that misbehave (a crash, an error, an injection). Classic fuzzers mutate inputs more or less at random. The recent claim is that adding machine learning, or a large language model, makes a fuzzer meaningfully smarter. That claim is usually shown with a flashy example, not a fair measurement.
+## What this project does
 
-This project builds **one** black-box HTTP fuzzer, swaps only the part that decides *what to send next*, and measures four versions of it against each other under identical conditions.
+A **fuzzer** is a tool that tests a website by sending it thousands of automatically generated, often weird, inputs and watching for ones that break something: a crash, an error page, a security hole. Classic fuzzers make their inputs mostly at random.
 
-## Hypothesis
+I claim that adding machine learning or a large language model (LLM, like ChatGPT or Claude) makes fuzzers much smarter. This project tests that claim fairly. It builds **one** fuzzer and swaps out only the part that decides *what to send next*, giving four versions:
 
-> A fuzzer that **learns during the run** (ML) or **reasons about the responses** (an LLM) will find **more kinds of bugs, sooner**, than a plain random-mutation baseline, given the same request budget.
+| Fuzzer | In one sentence |
+|---|---|
+| **Baseline** | Makes random changes to a starting input, using a list of words it's given. Never learns. |
+| **ML scorer** | Generates 20 options each turn, and a small model trained on the run so far picks the most promising one. |
+| **Bandit** | Keeps score of which kinds of changes have paid off, and does more of those. |
+| **LLM** | An AI model (Claude Haiku) reads the website's error messages and writes new inputs itself. No word list. |
 
-The null hypothesis is that it makes no difference. The whole project is set up to give the hypothesis a fair chance to be true *and* a fair chance to be proven false, and to report whichever actually happens.
+Each version got the **same 1,000 tries** against the **same three practice websites** we built, each hiding known bugs:
 
-## How the experiment works
+- **Site A (hard):** the bug is behind a "password-shaped" format the fuzzer has to figure out from error messages.
+- **Site B (easy):** a classic database bug (SQL injection) that almost anything can find.
+- **Site C (realistic):** a checkout form with several hidden bugs, built so that a smarter fuzzer *could* win.
 
-Every version runs the exact same loop, so any difference is due to the decision strategy and nothing else:
+The rules for "who wins" were written down **before** any results came in, so the result couldn't be cherry-picked afterward.
 
-1. **Pick a payload**, send it as one HTTP request to a target site.
-2. **See only what an outside attacker would see:** the response status code and body text. Never the source code, never the server's internal state.
-3. **Repeat** until the budget is spent (**1,000 requests per run**).
+## So who won?
 
-Three things make it a fair test rather than a demo:
+**Short answer: the LLM is the only version that ever beat the plain baseline, and it did so clearly on the hardest site. The machine-learning versions never did.**
 
-- **Black-box with hidden ground truth.** While it runs, the fuzzer sees only HTTP responses. Separately, each target secretly logs what *really* happened for every request (how deep into the code it got, whether it reached the vulnerable line, which outcome it caused), tagged by a correlation ID. That hidden log is used only afterward, to score the run. The fuzzer can never peek at it.
-- **Identical budgets and seeds.** Every strategy gets the same 1,000 requests and the same random seeds (42-71, 30 of them), so they are compared on equal footing.
-- **A metric and decision rule fixed *before* running.** The primary metric is **outcome-coverage**: how many *distinct kinds* of server behaviour the fuzzer discovers, and how early (area under the discovery curve). A version only counts as "better" if it clears a pre-set statistical bar (Mann-Whitney p < 0.05 **and** a Vargha-Delaney effect size A12 >= 0.64). Writing the rule down first stops us from cherry-picking a flattering result afterward.
+| | Site A (hard) | Site B (easy) | Site C (realistic) | Overall |
+|---|---|---|---|---|
+| **Baseline** | Found the hidden bug in **0 / 90** runs | Found the bug in **30 / 30** | Found the database bug in **50 / 60** | The reference point |
+| **ML scorer** | **5 / 90** | **30 / 30** | **48 / 60** | **Never beat the baseline** (0 of 6 tests) |
+| **Bandit** | **1 / 90** | **30 / 30** | **48 / 60** | **Never beat the baseline** (0 of 6 tests) |
+| **LLM** | **10 / 10** | **30 / 30** | **30 / 30** | **Won on Site A** (3 of 3 tests); **lost on B and C** under the original rules |
 
-## The four fuzzers
+What that means in plain terms:
 
-All four share the same loop above. They differ only in how they choose the next payload.
+- **On the hard site, the LLM won outright.** It read the error messages, worked out the hidden format, and hit the bug every single time. The other three almost never got past the front door.
+- **On the easy and realistic sites, the LLM went deeper and faster, but found fewer *kinds* of problems.** It hit its first interesting result on try 1-5 (the baseline needed 60-300), but the rules we gave it forced every input to be neat and complete. That meant it could never trigger the "you left a field out" or "that's the wrong type" errors that a messy random fuzzer gets for free.
+- **When we loosened that rule** (a follow-up test, decided after seeing the data, so treat it as a strong hint rather than proof), the LLM **won on Site C** and **tied on Site B**. Site B is a tie because every fuzzer already finds everything there.
+- **The machine-learning versions aimed better but didn't find more.** The ML scorer reached the vulnerable code more often and triggered Site B's bug about 10x as many times, but it kept finding the *same* bugs, not new ones.
+- **One bug no one found:** a Site C crash that needs the exact word `SAVE` was found in **0** runs by every fuzzer.
+- **Cost:** all 90 LLM runs together cost **$15.25** in API fees. The other three are free to run.
 
-| Fuzzer | Sprint | How it chooses payloads | What it knows going in |
-|---|---|---|---|
-| **Baseline** | 1 | Random mutations of a seed request, drawing tokens from a **wordlist**. No learning. | Only the wordlist it is handed. |
-| **ML scorer** | 2 | Generates 20 candidate mutations each turn; a gradient-boosting model, **trained live on this run's responses**, picks the most promising one. | Nothing; learns from responses. |
-| **Bandit** | 2 | **Thompson sampling** learns which (field, mutation-type) pairs tend to pay off. | Nothing; learns from responses. |
-| **LLM generator** | 3 | An **LLM writes the payloads**, reading the rejection messages it gets back and adapting. **No wordlist.** | Its own general knowledge of web attacks. |
+**Takeaway:** an LLM can crack input formats that random and ML-based fuzzers can't. Whether it also finds a *wider* range of bugs depends heavily on how much freedom the testing harness gives it.
 
-The baseline and the two learners (ML, bandit) can only reshuffle tokens they are given or that they mutate. The LLM is the only one that can *read an error message and invent the format it asks for*.
+![Pre-registered verdict for every fuzzer on every site](docs/figures/fig11_sprint3_primary_all_sites.png)
 
-## The three targets
+### Pros and cons of each fuzzer
 
-The fuzzers are tested against three local, intentionally-vulnerable web apps of increasing difficulty. Each logs server-side ground truth by correlation ID.
+| Fuzzer | Pros | Cons |
+|---|---|---|
+| **Baseline** | Free, fast, fully repeatable; sends lots of messy inputs, which surfaces many *kinds* of errors | Blind: can't get past a check unless the word list already holds the answer (0 / 90 on Site A) |
+| **ML scorer** | Free; learns during the run; hits the vulnerable code much more often | Mostly re-finds the same bugs; never beat the baseline on the main test; adds complexity |
+| **Bandit** | Free; very simple; learns which kinds of changes pay off | Barely different from the baseline in practice; never beat it on the main test |
+| **LLM** | Reads error messages and invents the right format (10 / 10 on Site A); reaches bugs in the first few tries; no word list needed | Costs money per run; not exactly repeatable; only as broad as the harness lets it be; one model tested |
 
-| Target | Port | What it is | The bug(s) to find |
-|---|---|---|---|
-| **Site A** (`flask_app`) | 5000 | **Hard.** A chain of input checks guards the vulnerable code. You must send a request shaped like `SEARCH:<arg>` to get past them. | A hidden server crash (HTTP 500) reachable only after the validation chain. |
-| **Site B** (`vuln_site`) | 5001 | **Easy.** A search endpoint with almost no validation. | A real SQL injection via the `q` parameter. |
-| **Site C** (`shop`) | 5002 | **Realistic.** A checkout API where fields depend on each other (postal code depends on country, etc.). | SQL injection, a coupon-parser crash (needs the token `SAVE`), a divide-by-zero (needs `express` + quantity 10), and one **tripwire** bug that must *never* fire (a check that the test isn't leaking). |
+### What this does *not* prove
 
-Site A is the key test: a fuzzer that can't discover the `SEARCH:` format never reaches the bug at all. Site C was built deliberately to leave room for a smart fuzzer to win, and is calibrated on the baseline then frozen (hash-checked by a test) before any learner runs against it ([docs/SITE_C.md](docs/SITE_C.md)).
+The three sites are small practice apps we built ourselves, only one LLM (Claude Haiku 5.5) was tested, and Site A has 10 LLM runs rather than 30. These results are strong evidence *for these setups*, not a guarantee for real-world websites. Additional Details: [docs/CONCLUSIONS.md](docs/CONCLUSIONS.md).
+
+---
+
+# Technical details
+
+## Method in brief
+
+- **Black-box loop.** Every strategy picks a payload, sends one HTTP request, sees only the status code and body, and repeats for exactly **1,000 requests**. Seeds 42-71 (30 per cell).
+- **Hidden ground truth.** Each target logs, per correlation ID, how deep the request got, whether it reached the sink, and which outcome it caused. That log is only read after the run, for scoring.
+- **Pre-registered metric.** The primary metric is outcome-coverage AUC (distinct outcomes discovered over the budget). A variant **helps** only if Mann-Whitney p < 0.05 **and** Vargha-Delaney A12 >= 0.64. The metric and rule are defined in [docs/SPRINT1.md](docs/SPRINT1.md) (sections 7-8).
+- **Site C** was calibrated on the baseline only, frozen (SHA-256 hash-checked by a test), and its predictions were written before any learner ran: [docs/SITE_C.md](docs/SITE_C.md).
+
+Full numbers: [docs/CONCLUSIONS.md](docs/CONCLUSIONS.md) and [`results/compare.txt`](results/compare.txt).
 
 ## Results by sprint
 
-One figure per sprint; the rest live in `docs/figures/` and the linked reports. Plain-language running summary across all three: [docs/CONCLUSIONS.md](docs/CONCLUSIONS.md).
+| Sprint | What was built | Headline result | Report |
+|---|---|---|---|
+| 1 | Baseline fuzzer, Sites A and B, harness, metric | Site A is genuinely hard: 0 / 5,000 baseline requests reach the bug; Site B's injection is found in ~65 requests | [SPRINT1.md](docs/SPRINT1.md) |
+| 2 | ML scorer, bandit, Site C | 0 / 12 comparisons beat the baseline; ML reaches the sink more often but finds no more outcome kinds | [SPRINT2.md](docs/SPRINT2.md) |
+| 3 | LLM generator (Claude Haiku 5.5), target hardening | Site A: HELPS 3 / 3 (A12 0.86-1.00). B/C: HURTS 3 / 3 (strict schema). Exploratory free shape: C HELPS, B tie | [SPRINT3.md](docs/SPRINT3.md) |
 
-### Sprint 1 - baseline and targets
-
-The baseline fuzzer on the hard target (Site A) vs the easy one (Site B), 5 seeds x 1,000 requests each. On Site A it **never** gets past the validation chain (0 / 5,000), and even a wordlist containing the secret token barely helps (3 / 5,000); a human who knows the format reaches the bug 10/10. Site B's injection, by contrast, is found in about 65 requests. **Takeaway: the hard target is genuinely hard, and random mutation alone cannot crack it.**
-
-![Site A vs Site B](docs/figures/fig2_site_a_vs_b.png)
-
-Design, the pre-registered metric and decision rule: [docs/SPRINT1.md](docs/SPRINT1.md) (other figures: `fig1`, `fig3`, `fig4`). Slides: [docs/slides/Sprint1 - Slides.pdf](docs/slides/).
-
-### Sprint 2 - do the learners help?
-
-The ML scorer and the bandit learn online from the target's responses. They send **more** requests that reach the vulnerable code (left panel), but find **no more kinds of behaviour** (right panel): **0 of 12** comparisons beat the baseline on the pre-registered metric, across all three targets, including Site C which was built to leave room to win. **Takeaway: learning to aim better is not the same as finding more, and under a fair test the learners did not clear the bar.**
-
-![Reach vs coverage](docs/figures/fig5_sprint2_reach_vs_coverage.png)
-
-Results, interpretation, deviations: [docs/SPRINT2.md](docs/SPRINT2.md) (other figures: `fig6`, `fig7`). Slides: [docs/slides/Sprint2 - Slides.pdf](docs/slides/).
-
-### Sprint 3 - the LLM generator (latest)
-
-Claude Haiku 5.5 writes the payloads from the responses it sees, with **no wordlist**. On **Site A** it reads the rejection messages, reconstructs the `SEARCH:` format the other fuzzers could only get from a human, triggers the hidden bug in **10/10 runs**, and is the **first strategy in the project to clear the pre-registered bar** (3 of 3 cells, p < 0.001). On **Sites B and C** it reaches the vulnerable code in 1-5 requests and 2-4x more often than anything else, but **loses on the pre-registered metric** (3 of 3 cells): its payload schema required every field as a string, so it could never trigger the "missing field" / "wrong type" responses the baseline gets for free. An exploratory follow-up confirmed the cause: letting the same model drop fields and send non-string values turns Site C into a clear **win** (A12 0.95-0.97) and Site B into a tie (every fuzzer finds all of B's 4 outcomes). **Takeaway: the LLM goes deeper and faster everywhere; whether it also goes *wider* depends on what the harness lets it send.** Total API cost for all 90 LLM runs: $15.25.
-
-![Primary metric on all three sites](docs/figures/fig11_sprint3_primary_all_sites.png)
-
-Results, the outcome map that explains B/C, cost, caveats: [docs/SPRINT3.md](docs/SPRINT3.md) (other figures: `fig9`, `fig10`, `fig12`, `fig13`). The first B/C attempt hung the target servers; that was fixed with a per-query time limit (details in the same doc). Slides: [docs/slides/Sprint3 - Slides.pdf](docs/slides/).
-
----
+Slides for each sprint: [docs/slides/](docs/slides/). LLM harness (providers, options, cost, security): [docs/LLM_HARNESS.md](docs/LLM_HARNESS.md).
 
 ## Quickstart
 
 ```bash
-# 1. Install uv (https://docs.astral.sh/uv/)
-#    macOS/Linux: curl -LsSf https://astral.sh/uv/install.sh | sh
-#    Windows:     powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
-
-# 2. Clone and set up
+# Install uv: https://docs.astral.sh/uv/
 git clone https://github.com/daarush/EC601.git && cd EC601
-uv sync                    # creates .venv from uv.lock
-uv run pytest -q           # unit tests (all should pass)
+uv sync
+uv run pytest -q                      # 227 tests; without matplotlib one 6-test figure module is skipped (221 pass, 1 skipped)
 
-# 3. Start the three targets (one terminal each)
+# start the targets (one terminal each)
 uv run python targets/flask_app/app.py     # Site A, port 5000
 uv run python targets/vuln_site/app.py     # Site B, port 5001
 uv run python targets/shop_site/app.py     # Site C, port 5002
 
-# 4. Run a strategy (baseline / ml / bandit / llm)
+# one run (strategy: baseline | ml | bandit | llm; target: flask_app | vuln_site | shop)
 uv run python -m fuzzer run --target flask_app --strategy baseline --budget 1000 --seed 42
-uv run python -m fuzzer run --target flask_app --strategy ml       --budget 1000 --seed 42
-
-# 5. LLM variant (needs a key in .env; see the LLM section below)
-uv run python -m fuzzer llm-check --llm-provider anthropic            # one tiny request, prints latency/tokens/cost
-uv run python -m fuzzer run --target flask_app --strategy llm --budget 1000 --seed 42
 ```
 
-Each run writes `results/run_<target>_<strategy>[_<wordlist>]_s<seed>_b<budget>.json` (every request, its response, and the hidden ground truth joined by correlation ID). LLM runs encode the provider, model and sampling settings in the filename so configurations never overwrite each other.
-
-## The LLM variant in practice
-
-Three providers sit behind one interface (`fuzzer/llm_providers.py`): **`anthropic`**, **`openai`**, and **`local`** (a llama.cpp server on your own machine). Full usage: **[docs/LLM_HARNESS.md](docs/LLM_HARNESS.md)**.
-
-- **Black-box**, like every other strategy: the model sees only status codes and response text.
-- **Security.** Each provider is locked to its own host (local is 127.0.0.1 only); redirects are never followed; keys come only from `.env` and never reach run files or logs; an HTTP 4xx aborts the run instead of silently falling back to the baseline.
-- **Cost logged.** Tokens, latency, and (with prices in `.env`) dollars are saved per run; `scripts/compare_strategies.py` prints a cost-and-efficiency table.
-- **Model discovery.** `uv run python -m fuzzer llm-models` lists the models your key can use; `ANTHROPIC_MODEL=auto` picks one for you.
-
-Copy `.env.example` to `.env` (git-ignored) and fill in only the providers you will use.
-
-## CLI options
-
-| Option | Default | Meaning |
-|---|---|---|
-| `--target` | required | `flask_app` (A), `vuln_site` (B), `shop` (C) |
-| `--strategy` | `baseline` | `baseline`, `ml`, `bandit`, `llm` |
-| `--budget` | 1000 | Exact number of requests |
-| `--seed` | 42 | Random seed (same seed = same payload sequence for the non-LLM strategies) |
-| `--wordlist` | `data/wordlists/mini.txt` | Ignored by `llm` (it gets no wordlist) |
-| `--out-dir` | `results` | Where the run JSON is written |
-| `--llm-*` | - | Provider, model, sampling, feedback, batch size, payload shape (`--llm-shape strict|free`), prices (see `docs/LLM_HARNESS.md`) |
-
-Commands: `run`, `llm-check` (test a provider), `llm-models` (list available models). `scripts/run_matrix.py` runs the full seed matrix; `scripts/compare_strategies.py` scores every strategy against the baseline.
+The LLM strategy needs an API key in `.env` (copy `.env.example`). See [docs/LLM_HARNESS.md](docs/LLM_HARNESS.md).
 
 ## Reproduce the experiment
 
 ```bash
-uv run pytest -q
-uv run python scripts/freeze_check.py          # Site C unchanged since its freeze
-
-# the full matrix (start all three targets first), then the comparison
+uv run python scripts/freeze_check.py      # Site C unchanged since its freeze
 uv run python scripts/run_matrix.py --strategies baseline ml bandit --seeds $(seq 42 71) --resume
 uv run python scripts/run_matrix.py --strategies llm --llm-provider anthropic --seeds $(seq 42 71) --yes --resume
 uv run python scripts/compare_strategies.py --csv results/summary.csv > results/compare.txt
 
-# figures
-uv run --with matplotlib python scripts/make_figures.py                            # fig1-fig4  (Sprint 1)
-uv run --with matplotlib --with pandas python scripts/make_figures_sprint2.py      # fig5-fig8  (Sprint 2)
-uv run --with matplotlib --with pandas python scripts/make_figures_sprint3.py      # fig9-fig13 (Sprint 3)
+uv run --with matplotlib python scripts/make_figures.py                         # fig1-fig4
+uv run --with matplotlib --with pandas python scripts/make_figures_sprint2.py   # fig5-fig8
+uv run --with matplotlib --with pandas python scripts/make_figures_sprint3.py   # fig9-fig13
 ```
 
-The raw per-run JSON (`results/matrix/` and friends, hundreds of MB) is **not** committed; `results/summary.csv` holds one small row per run and `results/compare.txt` the scored tables.
+**Raw data.** The per-run JSON logs (~430 MB, 709 runs) are not in git. They're in `ec601-raw-results.zip` on the [v1.0-final release](https://github.com/daarush/EC601/releases). `results/summary.csv` (one row per run) and `results/compare.txt` (scored tables) are committed.
 
 ## Repository layout
 
 ```
-fuzzer/        core loop, mutators, strategies, CLI (python -m fuzzer)
-               llm_providers.py / llm_strategy.py / llm_cli.py = the LLM variant
-targets/       flask_app (A), vuln_site (B), shop_site (C), each with server logs
-scripts/       run_matrix, compare_strategies, summarize_results, freeze_check,
-               cheapest_test, make_figures[_sprint2|_sprint3], verify_dvwa.sh
-data/wordlists mini.txt, mini_token.txt, informed.txt, shop_docs.txt
+fuzzer/        core loop, mutators, strategies (baseline, ml, bandit, llm), CLI
+targets/       flask_app (Site A), vuln_site (Site B), shop_site (Site C)
+scripts/       run_matrix, compare_strategies, figure scripts, freeze_check, Sprint 1 helpers
+data/wordlists word lists for the non-LLM strategies
 tests/         pytest suite
-results/       summary.csv + compare.txt committed; raw run folders are git-ignored
-docs/          sprint reports, CONCLUSIONS, SITE_C, LLM_HARNESS, figures/, slides/
-trash/         quarantined files (git-ignored; safe to delete once you're sure)
+results/       summary.csv, compare.txt, and the Sprint 1 cheapest-test runs
+docs/          sprint reports, CONCLUSIONS, SITE_C, LLM_HARNESS, figures/, slides/, archive/
 ```
 
-## Documentation
-
-| File | What it is |
-|---|---|
-| [docs/CONCLUSIONS.md](docs/CONCLUSIONS.md) | Running, plain-language summary across all sprints |
-| [docs/SPRINT1.md](docs/SPRINT1.md) | Baseline, the first two targets, pre-registered metric and decision rule |
-| [docs/SPRINT2.md](docs/SPRINT2.md) | ML scorer and bandit vs baseline on Sites A, B, C |
-| [docs/SPRINT3_STATUS.md](docs/SPRINT3_STATUS.md) | Sprint 3: the LLM harness, Site A result, the Sites B/C failure, and what's left |
-| [docs/LLM_HARNESS.md](docs/LLM_HARNESS.md) | How to run the LLM variant: providers, options, cost, security |
-| [docs/SITE_C.md](docs/SITE_C.md) | Site C design, planted bugs, freeze, and predictions |
-| [docs/slides/](docs/slides/) | Sprint 1, 2, 3 presentation decks (PDF; Sprint 3 also as editable .pptx) |
-| [docs/TEAM.md](docs/TEAM.md) · [docs/Faculty-List.md](docs/Faculty-List.md) · [docs/AI-Review-Log.md](docs/AI-Review-Log.md) | Course administration and review log |
+Full documentation index: [docs/README.md](docs/README.md).
 
 ## Safety
 
-The fuzzer refuses any target that is not `localhost` / `127.0.0.1`, and the LLM providers refuse any non-local host beyond their own API. Only test systems you own or are authorized to test. The LLM sees synthetic local-target data only; do not point it at a real system. API keys live in `.env` (never committed).
+The fuzzer refuses any target that is not `localhost` / `127.0.0.1`, and the LLM client only talks to its own provider's API. Only test systems you own or are authorized to test. API keys stay in `.env`, which is never committed.
 
-## Roadmap
+## Future work
 
-- **Sprints 1-3 (built):** baseline, ML scorer, bandit, LLM generator; three instrumented targets; oracle; harness; cost logging; target hardening (per-query time limit); 222 tests (`uv run pytest -q`: 221 pass, 1 skipped unless matplotlib is installed).
-- **Next:** pre-register the free-shape harness and run it on all three sites with 30 seeds, plus a no-feedback control, a context-equalized baseline, and Site A to 30 seeds. Details in [docs/SPRINT3_STATUS.md](docs/SPRINT3_STATUS.md).
-- **Later:** benchmark against an industry-standard fuzzer (AFL++) and try other models.
+Pre-register the free-shape harness and run it on all three sites with 30 seeds; a no-feedback LLM control; a context-equalized baseline; Site A to 30 LLM seeds; a second LLM. Details: [docs/SPRINT3.md](docs/SPRINT3.md).
+
+## Credits
+
+Built by Aarush Duvvuri for EC 601 (Boston University). AI assistance, as required by the course: Claude (Anthropic) for code, analysis, and documentation, and Qwen for plan review. All AI work was reviewed by the author. See [docs/TEAM.md](docs/TEAM.md) and [docs/AI-Review-Log.md](docs/AI-Review-Log.md).

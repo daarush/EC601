@@ -32,6 +32,7 @@ results/matrix/
 results/matrix_llm_v1/
 results/matrix_llm_hung/
 results/pilot/
+# (the 12 Sprint 1 baseline runs already in results/ stay tracked on purpose: scripts/cheapest_test.py reads them)
 results/run_*.json
 
 # Quarantined files (moved here instead of deleting). Safe to delete once you're sure.
