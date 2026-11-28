@@ -19,6 +19,31 @@ class BaselineStrategy:
         return mutate_request(self.seed_request, self.rng, self.words)
     def observe(self, record): pass          # baseline ignores feedback
 
+def http_safe(v):
+    """Make a payload sendable. A lone UTF-16 surrogate (e.g. '\\ud800') cannot be encoded as UTF-8, so httpx raises
+    UnicodeEncodeError while BUILDING the request and the whole matrix dies. Same rule as the LLM strategy's
+    sanitizer (llm_strategy._sendable): valid surrogate pairs become the real character, lone ones become U+FFFD.
+    Payloads without surrogates (all baseline/ML/bandit payloads) are returned unchanged."""
+    if isinstance(v, str):
+        try:
+            v.encode("utf-8")
+            return v
+        except UnicodeEncodeError:
+            return v.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+    if isinstance(v, list):
+        return [http_safe(x) for x in v]
+    if isinstance(v, dict):
+        return {http_safe(k): http_safe(x) for k, x in v.items()}
+    return v
+
+
+class TargetHungError(RuntimeError):
+    """The target stopped answering (many timeouts in a row). The run is invalid and must not be saved."""
+
+
+MAX_CONSECUTIVE_TIMEOUTS = 25   # 25 x 5 s timeouts in a row = the server is wedged, not just slow
+
+
 def _send(client, t, payload):
     if t["kind"] == "json":  return client.post(t["url"], json=payload)
     if t["kind"] == "form":  return client.post(t["url"], data=payload)
@@ -31,15 +56,22 @@ def run(target, strategy, budget, client=None):
     client = client or httpx.Client(timeout=5.0)
     if target.get("reset_url"): client.post(target["reset_url"])
     records = []
+    timeouts_in_a_row = 0
     for i in range(budget):                      # exactly `budget` requests
-        payload = strategy.next_payload()
+        payload = http_safe(strategy.next_payload())
         t0 = time.perf_counter()
         try:
             r = _send(client, target, payload)
             rec = {"status": r.status_code, "body": r.text[:300],
                    "body_len": len(r.content), "cid": r.headers.get("X-Correlation-ID")}
+            timeouts_in_a_row = 0
         except httpx.HTTPError as e:
             rec = {"status": None, "body": "", "body_len": 0, "cid": None, "error": repr(e)}
+            timeouts_in_a_row = timeouts_in_a_row + 1 if isinstance(e, httpx.TimeoutException) else 0
+            if timeouts_in_a_row >= MAX_CONSECUTIVE_TIMEOUTS:
+                raise TargetHungError(
+                    f"{target.get('url')} timed out {timeouts_in_a_row} times in a row (request {i}); the server is "
+                    "wedged. Restart it. This run was NOT saved.") from e
         rec.update(i=i, payload=payload, latency_ms=(time.perf_counter() - t0) * 1000)
         rec["client_interesting"] = client_interesting(rec)
         strategy.observe(rec); records.append(rec)

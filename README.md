@@ -75,11 +75,11 @@ Results, interpretation, deviations: [docs/SPRINT2.md](docs/SPRINT2.md) (other f
 
 ### Sprint 3 - the LLM generator (latest)
 
-Given **no wordlist**, the LLM reads Site A's rejection messages, reconstructs the `SEARCH:` format the baseline and ML could only get from a human, and triggers the hidden bug in **every run (10/10)**. It is the **first strategy in the project to clear the pre-registered bar** (p < 0.001). **Takeaway: the thing that finally helped was reasoning about the error messages, which only the LLM can do.** Caveat: this is Site A only. On Sites B and C the LLM's injection payloads took the target servers down, so those runs are excluded until the targets are hardened (that denial-of-service is itself a finding the other fuzzers never produced).
+Claude Haiku 5.5 writes the payloads from the responses it sees, with **no wordlist**. On **Site A** it reads the rejection messages, reconstructs the `SEARCH:` format the other fuzzers could only get from a human, triggers the hidden bug in **10/10 runs**, and is the **first strategy in the project to clear the pre-registered bar** (3 of 3 cells, p < 0.001). On **Sites B and C** it reaches the vulnerable code in 1-5 requests and 2-4x more often than anything else, but **loses on the pre-registered metric** (3 of 3 cells): its payload schema required every field as a string, so it could never trigger the "missing field" / "wrong type" responses the baseline gets for free. An exploratory follow-up confirmed the cause: letting the same model drop fields and send non-string values turns Site C into a clear **win** (A12 0.95-0.97) and Site B into a tie (every fuzzer finds all of B's 4 outcomes). **Takeaway: the LLM goes deeper and faster everywhere; whether it also goes *wider* depends on what the harness lets it send.** Total API cost for all 90 LLM runs: $15.25.
 
-![Site A: the four fuzzers](docs/figures/fig9_sprint3_site_a.png)
+![Primary metric on all three sites](docs/figures/fig11_sprint3_primary_all_sites.png)
 
-Full detail, caveats, and the Sites B/C story: [docs/SPRINT3_STATUS.md](docs/SPRINT3_STATUS.md) (other figure: `fig10`). Slides: [docs/slides/Sprint3 - Slides.pdf](docs/slides/).
+Results, the outcome map that explains B/C, cost, caveats: [docs/SPRINT3.md](docs/SPRINT3.md) (other figures: `fig9`, `fig10`, `fig12`, `fig13`). The first B/C attempt hung the target servers; that was fixed with a per-query time limit (details in the same doc). Slides: [docs/slides/Sprint3 - Slides.pdf](docs/slides/).
 
 ---
 
@@ -132,7 +132,7 @@ Copy `.env.example` to `.env` (git-ignored) and fill in only the providers you w
 | `--seed` | 42 | Random seed (same seed = same payload sequence for the non-LLM strategies) |
 | `--wordlist` | `data/wordlists/mini.txt` | Ignored by `llm` (it gets no wordlist) |
 | `--out-dir` | `results` | Where the run JSON is written |
-| `--llm-*` | - | Provider, model, sampling, feedback, batch size, prices (see `docs/LLM_HARNESS.md`) |
+| `--llm-*` | - | Provider, model, sampling, feedback, batch size, payload shape (`--llm-shape strict|free`), prices (see `docs/LLM_HARNESS.md`) |
 
 Commands: `run`, `llm-check` (test a provider), `llm-models` (list available models). `scripts/run_matrix.py` runs the full seed matrix; `scripts/compare_strategies.py` scores every strategy against the baseline.
 
@@ -150,7 +150,7 @@ uv run python scripts/compare_strategies.py --csv results/summary.csv > results/
 # figures
 uv run --with matplotlib python scripts/make_figures.py                            # fig1-fig4  (Sprint 1)
 uv run --with matplotlib --with pandas python scripts/make_figures_sprint2.py      # fig5-fig8  (Sprint 2)
-uv run --with matplotlib --with pandas python scripts/make_figures_sprint3.py      # fig9-fig10 (Sprint 3)
+uv run --with matplotlib --with pandas python scripts/make_figures_sprint3.py      # fig9-fig13 (Sprint 3)
 ```
 
 The raw per-run JSON (`results/matrix/` and friends, hundreds of MB) is **not** committed; `results/summary.csv` holds one small row per run and `results/compare.txt` the scored tables.
@@ -189,6 +189,6 @@ The fuzzer refuses any target that is not `localhost` / `127.0.0.1`, and the LLM
 
 ## Roadmap
 
-- **Sprints 1-3 (built):** baseline, ML scorer, bandit, LLM generator; three instrumented targets; oracle; harness; cost logging; ~210 tests.
-- **Next:** make Sites B and C survive the LLM's payloads, run the full 3-site / 30-seed matrix plus a no-feedback control, add a context-equalized baseline, and write `docs/SPRINT3.md`. Details in [docs/SPRINT3_STATUS.md](docs/SPRINT3_STATUS.md).
+- **Sprints 1-3 (built):** baseline, ML scorer, bandit, LLM generator; three instrumented targets; oracle; harness; cost logging; target hardening (per-query time limit); 222 tests (`uv run pytest -q`: 221 pass, 1 skipped unless matplotlib is installed).
+- **Next:** pre-register the free-shape harness and run it on all three sites with 30 seeds, plus a no-feedback control, a context-equalized baseline, and Site A to 30 seeds. Details in [docs/SPRINT3_STATUS.md](docs/SPRINT3_STATUS.md).
 - **Later:** benchmark against an industry-standard fuzzer (AFL++) and try other models.

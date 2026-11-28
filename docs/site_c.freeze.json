@@ -1,6 +1,6 @@
 {
   "files": {
-    "targets/shop_site/app.py": "b15cd8d53cf33ef7e5dd00e5a12aa7873491e41a694161bea05860e9c413eb5e",
+    "targets/shop_site/app.py": "8d8fbf84b600949c9f3914466bf26e2ca5007f1ee950f432bc89611a680cbffb",
     "data/wordlists/mini.txt": "c96e0464a1be1086cf2ba60bbd0996d37335720cc31617e013768187d1c79cef",
     "data/wordlists/shop_docs.txt": "18a6d57cb7a6a1a77851997802c9c90337c6c63c15ee5709e895ba73049a5d3b"
   },
@@ -81,5 +81,15 @@
       ]
     },
     "tripwire_and_unexpected_exceptions": "none observed"
-  }
+  },
+  "amendments": [
+    {
+      "date": "2026-11-19",
+      "file": "targets/shop_site/app.py",
+      "change": "Query guard: each SQL statement gets a 1 s time limit (sqlite progress handler) and a 10 MB string/blob limit, behind a lock on the shared connection; a failed statement is rolled back. Validation chain, bugs, messages and outcome labels unchanged.",
+      "why": "Sprint 3 LLM runs sent an unbounded WITH RECURSIVE CTE through the planted INSERT injection. It ran forever on the shared connection, so every later DB request hung until the server was restarted (results/matrix_llm_v1 shop s43 onward). Infrastructure fix, not tuning: the limits were not chosen by looking at any strategy's results.",
+      "evidence_existing_results_unaffected": "Replayed every saved Site B and Site C baseline/ml/bandit run in results/matrix (270 runs, 270,000 requests, request bytes built by httpx exactly as in the runs) against the patched apps: 0 outcome differences (38 requests had no response in the original run and were not compared). Pre-amendment non-LLM Site C results stay valid; pre-amendment Site C LLM results do not (the server was wedged).",
+      "regression_tests": "tests/test_hang_guards.py"
+    }
+  ]
 }

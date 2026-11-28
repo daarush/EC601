@@ -1,14 +1,18 @@
 # Sprint 3 status and handoff
 
-Last updated: 2026-11-18. Repo: `C:\Users\dksaa\Desktop\BU\EC 601\EC601`.
+Last updated: 2026-11-21. Repo: `C:\Users\dksaa\Desktop\BU\EC 601\EC601`.
 Sprint 3 goal: run the LLM fuzzer variant and compare it against the Sprint 2 baseline / ML / bandit,
 and compare LLMs against each other.
 
 ## TL;DR of where things stand
-- **LLM harness is built, tested, and working.** 210 tests pass (1 skipped): `uv run pytest -q`.
+- **LLM harness is built, tested, and working.** 222 tests: `uv run pytest -q` gives 221 passed, 1 skipped (the Sprint 2 figure test skips when matplotlib is not installed; with `--with matplotlib` all 222 pass).
 - **Only Anthropic is available** (professor's key). No OpenAI key, no local llama.cpp model. Model = `auto` -> `claude-haiku-5-5`.
 - **Site A is done and the result is strong.** 10 clean LLM runs. The LLM is the FIRST strategy in the whole project to beat the baseline on the primary metric.
-- **Sites B and C do NOT work:** the LLM's injection payloads hang the target servers (denial of service). Those runs are unusable and excluded.
+- **Sites B and C: done (2026-11-21), 30 clean seeds each, LLM HURTS on the primary metric** (A12 0.00 on B, 0.10 on C)
+  while reaching the vulnerable code faster and more often. Mostly a harness limit (strict schema). Write-up: `docs/SPRINT3.md`.
+- **Exploratory `--llm-shape free` done (2026-11-21, B and C, seeds 42-51):** C flips to HELPS (A12 0.97 / 0.95), B ties
+  the baseline (A12 0.51; all fuzzers hit B's 4 outcomes). Confirms the B/C loss was mostly the strict schema. Not run on Site A.
+- **Total LLM API cost, all 90 runs: $15.25.**
 - **Deck for today is done:** `docs/slides/Sprint3 - Slides.pptx` (+ .pdf). 7 slides, Site A only, B/C framed as a failure + prediction.
 
 ## What was built this session (all committed to disk, not yet git-committed unless you did so)
@@ -30,6 +34,31 @@ Every LLM run saves `meta.params.usage` (raw counters incl. reasoning/cached tok
 3. **Lone-surrogate Unicode crash** (`\ud800` fuzz payloads can't be UTF-8 encoded; crashed the client on ALL OSes, not a Windows issue). Fix: `_sendable` replaces them with U+FFFD, counted as `sanitized_values`.
 4. **Abort guards:** HTTP 4xx and 3 consecutive failed calls abort the run instead of quietly becoming a baseline run.
 
+## Site B/C hang fix (2026-11-19)
+
+**Root cause (measured from the saved runs):** the LLM sends an unbounded recursive CTE through the SQL injection,
+e.g. `x'||(WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c) SELECT count(*) FROM c)||'`. That query
+never finishes. It runs on a server thread holding the single shared in-memory SQLite connection, so every later
+request that reaches the DB blocks forever, including the next run's request 0. Requests rejected before the DB
+(400s, NUL-byte 500s) still answered, which is why it looked like "75-80% timeouts" and not a full crash. The
+client's 5 s timeout only abandons the client side; the server thread keeps running. A delay between requests
+would not help.
+
+**Fix:**
+- `targets/vuln_site/app.py`, `targets/shop_site/app.py`: every SQL statement runs under a 1 s time limit
+  (sqlite progress handler) and a 10 MB string/blob limit, behind a lock, with rollback on error. A runaway
+  query now returns a normal 500 SQL error (`sql_error` / `sqli_error`, same labels) in ~1 s and the server keeps
+  working.
+- Replay check: all 270 saved Site B/C baseline/ML/bandit runs (270,000 requests) give **0 outcome differences**
+  on the patched servers, so those results stay valid. Site C was re-frozen with an `amendments` entry in
+  `docs/site_c.freeze.json`.
+- `fuzzer/core.py`: `http_safe()` replaces lone UTF-16 surrogates at the HTTP layer, for every strategy, so a
+  `'\ud800'` payload can no longer crash the matrix with `UnicodeEncodeError`. It does not change payloads that
+  have no surrogates. A run that gets 25 timeouts in a row raises `TargetHungError` and is not saved.
+- `scripts/run_matrix.py`: sends the seed request before each run; a hung target is skipped (other targets keep
+  going) and listed at the end. The progress line now prints `timeouts=`.
+- Tests: `tests/test_hang_guards.py` (7 tests).
+
 ## Config decisions (locked for this sprint)
 - Model: `auto` -> `claude-haiku-5-5`. Run `uv run python -m fuzzer llm-models` to see what the key can use.
 - No `--llm-temperature` (provider default; sampling_sent = {}). Some OpenAI models reject temperature, so we left it off.
@@ -46,19 +75,20 @@ LLM (claude-haiku-5-5), 10 seeds, 1000 req, NO wordlist:
 
 ## Data/file state (IMPORTANT before final analysis)
 - `results/matrix/` has the real Sprint 2 runs (baseline/ml/bandit, 30 seeds) + the 10 clean Site A LLM runs (seeds 42-51).
-- `results/matrix/` ALSO still contains HUNG/contaminated vuln_site (Site B) LLM runs (seeds ~42-45) that must be removed/quarantined before a clean `compare_strategies` run, or Site B LLM rows will be garbage.
+- `results/matrix/` now also has the clean Site B/C LLM runs (seeds 42-71, 2026-11-21). The hung Site B runs were moved to `results/matrix_llm_hung/`.
 - `results/matrix_llm_v1/` (48 files) = the FIRST main pass, contaminated with 11-31% baseline fallback (pre-fix). Keep as evidence; do NOT include in final stats.
 - The deck's Site A numbers were computed directly from the 10 clean files, so they are correct regardless of the above.
 
 ## Outstanding work (what a fresh chat should pick up)
-1. **Fix the Site B/C server hang.** `targets/vuln_site/app.py` (SQL injection via f-string `LIKE '%{q}%' LIMIT {limit}`, in-memory sqlite, `check_same_thread=False`) and `targets/shop_site/app.py` stop responding under certain LLM payloads (~75-80% of Site B requests time out). Make the targets survive: reset/isolate the DB per request, add a server-side query timeout, or rate-limit. Then the LLM runs on B/C can complete.
-2. **Re-run B and C** (seeds 42-71) after the fix.
+0. ~~**Free-shape runs (exploratory)**~~ DONE on B and C (10 seeds). Next: pre-register free shape and run it on A, B, C with 30 seeds.
+1. ~~**Fix the Site B/C server hang.**~~ DONE 2026-11-19 (see "Site B/C hang fix"). `targets/vuln_site/app.py` (SQL injection via f-string `LIKE '%{q}%' LIMIT {limit}`, in-memory sqlite, `check_same_thread=False`) and `targets/shop_site/app.py` stop responding under certain LLM payloads (~75-80% of Site B requests time out). Make the targets survive: reset/isolate the DB per request, add a server-side query timeout, or rate-limit. Then the LLM runs on B/C can complete.
+2. ~~**Re-run B and C** (seeds 42-71) after the fix.~~ DONE 2026-11-21: 60 runs, 0 timeouts, $10.28.
 3. **Finish Site A to 30 seeds** (currently 10): seeds 52-71.
 4. **No-feedback control** (`--llm-feedback off`) on at least Site A — separates the model's prior knowledge from what it learns from responses.
 5. **Context-equalized baseline — NOT BUILT.** A baseline handed the same field names + example request the LLM sees. Without it, "LLM beats baseline" is partly "informed beats uninformed." This is the main methodological gap.
-6. **Quarantine the hung/v1 runs** out of `results/matrix/` before the final `compare_strategies` run.
+6. ~~**Quarantine the hung/v1 runs**~~ DONE: they live in `results/matrix_llm_v1/` and `results/matrix_llm_hung/`.
 7. **Predictions doc** — recommended before the pilot; confirm whether it was written. If not, note in the report that predictions came after the pilot.
-8. **Write `docs/SPRINT3.md`** (predictions vs results, deviations, caveats) like the Sprint 2 doc.
+8. ~~**Write `docs/SPRINT3.md`**~~ DONE 2026-11-21, including the free-shape results (section 6).
 9. Optional: second Claude model (`--llm-model claude-sonnet-5-5`) for an LLM-vs-LLM comparison; other providers if keys appear.
 
 ## Caveats to carry into the writeup

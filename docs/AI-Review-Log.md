@@ -28,7 +28,7 @@ Qwen answered as a free-form strengths/weaknesses "deep dive" rather than in the
 - *Attacked: temperature 0 as the fix.* Insufficient. API sampling and model updates still make LLM runs non-reproducible, so they must be treated as stochastic.
 - *Checked Claude's critique too.* "Async httpx hides ordering effects" does not apply (the client is synchronous). "Sanity check on DVWA is weak" is right.
 
-**Qwen's response to Claude's critique:** TODO (give Qwen the Claude critique and ask it to attack or defend it, then paste its answer here).
+**Qwen's response to Claude's critique:** not done. Qwen was not given Claude's critique to answer, so this cross-review is one-directional (Claude reviewed Qwen's critique; Qwen did not review Claude's).
 
 ## Step 3: outcome
 
@@ -99,6 +99,6 @@ clear gains on payload correctness and yield. See `docs/SPRINT2.md` and `docs/CO
 - The third target (Section 8) was built late: Sites A and B were evaluated first. Site C was calibrated on the baseline
   only, frozen (hash-checked by `tests/test_site_c_frozen.py`) and run with written predictions. Result: it confirmed the null.
 - Windows port exhaustion (WinError 10048) interrupted the Site C bandit runs; the runner now retries and has `--resume`.
-- The LLM variant is tested offline only; no real API run yet. The client uses the Anthropic API although the plan
-  lists OpenAI; reconcile one or the other.
-- Qwen's response to the Sprint 1 cross-review is still TODO (see Step 2).
+- (Resolved in Sprint 3.) At the end of Sprint 2 the LLM variant was tested offline only. Sprint 3 ran it for real on the
+  Anthropic API (`claude-haiku-5-5`), since only an Anthropic key was available; the plan's OpenAI mention was not used.
+- Qwen's response to the Sprint 1 cross-review was never collected; the cross-review is one-directional (see Step 2).

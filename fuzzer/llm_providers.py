@@ -174,6 +174,9 @@ def salvage_items(text: str) -> list | None:
 
 
 # ------------------------------------------------------------------------------------------ config
+SHAPES = ("strict", "free")
+
+
 @dataclass(frozen=True)
 class LLMConfig:
     """Everything that defines one LLM variant. Contains no secrets, so it is safe to save in run metadata."""
@@ -192,6 +195,7 @@ class LLMConfig:
     timeout: float | None = None
     retries: int = 3
     tag: str = ""
+    shape: str = "strict"                # "strict" (Sprint 3 pre-registered) | "free": may omit fields / send raw JSON
     price_in: float | None = None        # USD per 1M input tokens (optional, for cost reporting)
     price_out: float | None = None
 
@@ -251,6 +255,8 @@ class LLMConfig:
             raise LLMFatalError("top_k must be >= 1")
         if self.min_p is not None and not 0 <= self.min_p <= 1:
             raise LLMFatalError("min_p must be in [0, 1]")
+        if self.shape not in SHAPES:
+            raise LLMFatalError(f"shape must be one of {SHAPES}")
         if not 1 <= self.batch_size <= 200:
             raise LLMFatalError("batch_size must be in [1, 200]")
         if self.base_url and self.provider != "local":
@@ -271,6 +277,8 @@ class LLMConfig:
             parts.append("think" if c.thinking else "nothink")
         if c.batch_size != DEFAULT_BATCH_SIZE:
             parts.append(f"b{c.batch_size}")
+        if c.shape != "strict":
+            parts.append(c.shape)                                  # 'strict' adds nothing: old run names unchanged
         if c.tag:
             parts.append(_slug(c.tag))
         return "_".join(parts)

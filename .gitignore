@@ -36,3 +36,6 @@ results/run_*.json
 
 # Quarantined files (moved here instead of deleting). Safe to delete once you're sure.
 trash/
+
+# Raw-results archive (uploaded as a GitHub Release asset, not committed)
+*.zip

@@ -44,7 +44,7 @@ import httpx
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # repo root, so `fuzzer` imports
 
 from fuzzer.__main__ import load_strategy
-from fuzzer.core import run, save, summarize
+from fuzzer.core import TargetHungError, _send, run, save, summarize
 from fuzzer.llm_cli import MAX_UNCONFIRMED_CLOUD_RUNS, add_llm_args, configs_from_args, needs_confirmation, plan_text
 from fuzzer.llm_providers import LLMFatalError, load_env, preflight
 from fuzzer.targets import TARGETS
@@ -63,6 +63,17 @@ MAX_ATTEMPTS = 10        # whole-run retries per experiment before giving up
 def target_is_up(t):
     try:
         httpx.get(t["logs_url"], timeout=3.0)
+        return True
+    except httpx.HTTPError:
+        return False
+
+
+def target_answers_seed(t) -> bool:
+    """True if the target answers its known-good seed request in time. /logs never touches the DB, so a server
+    whose DB is wedged by a runaway query still looks 'up' there; the seed request goes through the DB."""
+    try:
+        with httpx.Client(timeout=10.0) as c:
+            _send(c, t, t["seed_request"])
         return True
     except httpx.HTTPError:
         return False
@@ -152,6 +163,7 @@ def main():
     all_jobs = list(jobs(a.strategies, a.targets, llm_configs))
     total = len(all_jobs) * len(a.seeds)
     n = 0
+    hung = {}                                    # target -> reason; its remaining runs are skipped, others continue
     for target, strategy_name, label, wl, words, kwargs in all_jobs:
         for seed in a.seeds:
             n += 1
@@ -159,8 +171,20 @@ def main():
             if a.resume and is_complete(run_path(a.out_dir, target, label, wl, seed, a.budget), a.budget):
                 print(f"[{n}/{total}] skip (already complete): {run_path(a.out_dir, target, label, wl, seed, a.budget).name}")
                 continue
+            if target in hung:
+                print(f"[{n}/{total}] skip ({target} is hung): {label} seed {seed}")
+                continue
+            if not target_answers_seed(t):
+                hung[target] = "did not answer its seed request before a run"
+                print(f"[{n}/{total}] {target} does not answer its seed request; its DB is probably wedged. Restart it."
+                      f" Skipping its remaining runs.", flush=True)
+                continue
             try:
                 strat, records = run_with_retry(strategy_name, t, words, seed, a.budget, kwargs)
+            except TargetHungError as e:
+                hung[target] = str(e)
+                print(f"[{n}/{total}] {e} Skipping {target}'s remaining runs.", flush=True)
+                continue
             except LLMFatalError as e:
                 sys.exit(f"[{n}/{total}] LLM run aborted ({label}, seed {seed}): {e}\n"
                          f"Nothing was saved for this run. Fix the cause and re-run with --resume.")
@@ -176,7 +200,11 @@ def main():
                          f" cost={cost} llm_time={mt['llm_time_s']}s")
             print(f"[{n}/{total}] {path.name}: sink_hits={s['sink_hits']} "
                   f"first_interesting={s['first_interesting']} "
-                  f"distinct_outcomes={s['distinct_outcomes']} 500s={s['status_counts'].get(500, 0)}{extra}")
+                  f"distinct_outcomes={s['distinct_outcomes']} 500s={s['status_counts'].get(500, 0)}"
+                  f" timeouts={s['status_counts'].get(None, 0)}{extra}", flush=True)
+    if hung:
+        sys.exit("Finished, but these targets hung and were skipped (restart them, then re-run with --resume):\n  "
+                 + "\n  ".join(f"{k}: {v}" for k, v in hung.items()))
 
 
 if __name__ == "__main__":

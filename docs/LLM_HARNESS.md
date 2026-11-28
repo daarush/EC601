@@ -26,6 +26,11 @@ Sweep (grid of every listed value, one run at a time; needs the target servers u
 
 Compare (each LLM config is its own row against the baseline): `uv run python scripts/compare_strategies.py`
 
+Payload shape: `--llm-shape strict` (default; the Sprint 3 pre-registered harness: every payload has every field,
+all strings) or `--llm-shape free` (the model may also name fields to `omit` and fields whose value is a `raw_json`
+literal such as 123, true, null, [] or {}; value-length hint 300 instead of 200 characters). Free runs are saved
+as `..._free`. Strict-mode prompts and schemas are byte-identical to the ones the Sprint 3 runs used.
+
 Other options: `--llm-model --llm-max-tokens --llm-seed --llm-batch-size --llm-feedback on|off --llm-thinking on|off
 --llm-url --llm-timeout --llm-tag --llm-price-in --llm-price-out`. Results are saved under a name that encodes
 provider, model and settings (e.g. `llm_local_local_t0.7_k20_nothink`), so configs never overwrite each other.

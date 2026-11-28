@@ -42,6 +42,10 @@ def add_llm_args(p, multi: bool) -> None:
     g.add_argument("--llm-url", help="local only: llama-server base URL (localhost only). Default $LLAMACPP_URL "
                                      "or http://127.0.0.1:8080")
     g.add_argument("--llm-timeout", type=float, help="Per-request timeout in seconds.")
+    g.add_argument("--llm-shape", choices=["strict", "free"], default="strict",
+                   help="strict (default, the pre-registered Sprint 3 harness): every payload has every field, all strings. "
+                        "free: the model may also leave fields out and send raw JSON values (numbers, null, lists...), "
+                        "like the baseline mutator can. Saved under its own run name ('..._free').")
     g.add_argument("--llm-tag", default="", help="Free label appended to the run name (separates reruns).")
     g.add_argument("--llm-price-in", type=float, metavar="USD_PER_MTOK", help="Input price, for cost reporting.")
     g.add_argument("--llm-price-out", type=float, metavar="USD_PER_MTOK", help="Output price, for cost reporting.")
@@ -68,7 +72,7 @@ def configs_from_args(a) -> list[LLMConfig]:
         cfg = LLMConfig(provider=prov, model=a.llm_model, temperature=t, top_p=tp, top_k=tk, min_p=mp,
                         max_tokens=a.llm_max_tokens, llm_seed=a.llm_seed, batch_size=a.llm_batch_size,
                         feedback=(a.llm_feedback == "on"), thinking=thinking, base_url=a.llm_url,
-                        timeout=a.llm_timeout, tag=a.llm_tag, price_in=a.llm_price_in, price_out=a.llm_price_out)
+                        timeout=a.llm_timeout, tag=a.llm_tag, shape=a.llm_shape, price_in=a.llm_price_in, price_out=a.llm_price_out)
         had_auto = prov in auto_cache
         cfg = resolve_auto(cfg, auto_cache)              # 'auto' -> concrete model id (one free list call)
         if prov in auto_cache and not had_auto:

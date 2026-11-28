@@ -105,7 +105,7 @@ The comparison prints the usual tables, the pre-registered DECISION block, and a
 | 2 | Baseline finds ~10-12 of 16 outcomes; the two token-gated crashes in <= 1/30 runs | **Confirmed**: 11.6 and 11.7 outcomes (mini / shop_docs); `coupon_parser_crash` 0/60, `express_zero_division` 0/60. |
 | 3 | ML: most likely no evidence on the primary metric; more requests reach the DB insert | **Confirmed**: outcome AUC A12 0.43 / 0.43 (p = 0.37 / 0.39). Requests reaching the insert: 104 -> 177 per run (mini) and 106 -> 144 (shop_docs), both p < 0.001. |
 | 4 | Bandit: modest effect, A12 about 0.55-0.65 | **Wrong**: AUC A12 0.43 / 0.47 (no evidence), and no change in requests reaching the insert (p = 0.16 / 0.66). |
-| 5 | LLM most likely to help | Not run yet (Sprint 3). |
+| 5 | LLM most likely to help; `coupon_parser_crash` in >= half of runs; `express_zero_division` in a minority | **Wrong** (Sprint 3, 30 seeds): HURTS in both cells (A12 0.10); `coupon_parser_crash` 0/30; `express_zero_division` 1/30. Mostly a harness limit (it could not omit fields or send non-strings). Exploratory, post-hoc: with that limit lifted (`--llm-shape free`, 10 seeds) it HELPS (A12 0.97 / 0.95); `coupon_parser_crash` still 0/10. See `docs/SPRINT3.md`. |
 
 Totals over 60 runs (60,000 requests) per strategy:
 

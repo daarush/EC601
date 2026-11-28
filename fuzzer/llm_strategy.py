@@ -74,8 +74,24 @@ SYSTEM_PROMPT = (
 )
 
 
-def build_schema(field_names: list[str], batch_size: int) -> dict:
+def build_schema(field_names: list[str], batch_size: int, free: bool = False) -> dict:
+    """JSON schema for one batch. Strict-mode compatible (OpenAI) in both shapes: every key is required.
+
+    free=True adds two per-payload lists of field names. Values stay strings in the schema, so it works with every
+    provider's structured output; the strategy then applies them:
+      omit     -> those fields are left out of the request,
+      raw_json -> that field's string is parsed as JSON and sent as the value (123, true, null, [], {} ...)."""
     fields = {k: {"type": "string"} for k in field_names}
+    item_props = {
+        "fields": {"type": "object", "properties": fields,
+                   "required": list(field_names), "additionalProperties": False},
+        "intent": {"type": "string", "description": "<= 12 words: what this probes"},
+    }
+    if free:
+        names = {"type": "array", "items": {"type": "string", "enum": list(field_names)}}
+        item_props["omit"] = dict(names, description="fields to leave OUT of the request entirely (usually [])")
+        item_props["raw_json"] = dict(names, description="fields whose value is a JSON literal to send as-is, "
+                                                         "e.g. 123, true, null, [], {} (usually [])")
     return {
         "type": "object",
         "properties": {
@@ -84,12 +100,8 @@ def build_schema(field_names: list[str], batch_size: int) -> dict:
                 "maxItems": batch_size,
                 "items": {
                     "type": "object",
-                    "properties": {
-                        "fields": {"type": "object", "properties": fields,
-                                   "required": list(field_names), "additionalProperties": False},
-                        "intent": {"type": "string", "description": "<= 12 words: what this probes"},
-                    },
-                    "required": ["fields", "intent"],
+                    "properties": item_props,
+                    "required": list(item_props),
                     "additionalProperties": False,
                 },
             }
@@ -131,6 +143,7 @@ class LLMStrategy:
         self.seed_request, self.words, self.seed = seed_request, words, seed
         self.batch_size = cfg.batch_size
         self.feedback = cfg.feedback
+        self.free = cfg.shape == "free"
         if llm is None:
             # the sampling seed defaults to the run seed (only openai/local actually accept one)
             llm = make_client(replace(orig, llm_seed=cfg.llm_seed if cfg.llm_seed is not None else seed))
@@ -158,7 +171,8 @@ class LLMStrategy:
                           proposed_payloads=0, valid_payloads=0, surplus_payloads=0, invalid_payloads=0,
                           duplicate_payloads=0,
                           fallback_payloads=0, failed_calls=0, refusals=0, retries=0, short_rounds=0,
-                          empty_rounds=0, sanitized_values=0,
+                          empty_rounds=0, sanitized_values=0, omitted_fields=0, raw_json_values=0,
+                          bad_raw_json=0,
                           cost_usd=0.0 if self.priced else None)
         self.transcript: list[dict] = []
         self.example_prompt: str | None = None
@@ -168,6 +182,7 @@ class LLMStrategy:
     def params(self) -> dict:
         describe = getattr(self.llm, "describe", None)
         return dict(model=self.model, provider=self.provider, batch_size=self.batch_size, feedback=self.feedback,
+                    shape="free" if self.free else "strict",
                     overask=OVERASK, max_topups=MAX_TOPUPS,
                     sees_wordlist=False, sees_server_ground_truth=False,
                     config=asdict(self.config), dropped_params=self.dropped_params,
@@ -295,7 +310,7 @@ class LLMStrategy:
                     prompt_chars=len(prompt))
         refused = False
         try:
-            items, tok = self.llm(SYSTEM_PROMPT, prompt, build_schema(self._fields, ask))
+            items, tok = self.llm(SYSTEM_PROMPT, prompt, build_schema(self._fields, ask, free=self.free))
             latency = (time.perf_counter() - t0) * 1000
             self.usage["calls"] += 1
             if kind == "topup":
@@ -346,6 +361,8 @@ class LLMStrategy:
                 v, changed = _sendable(v)
                 self.usage["sanitized_values"] += changed
                 payload[k] = v[:MAX_VALUE_LEN]
+            if self.free:
+                payload = self._apply_shape(payload, it)
             key = json.dumps(payload, sort_keys=True)
             if key in self._sent:
                 self.usage["duplicate_payloads"] += 1
@@ -359,6 +376,34 @@ class LLMStrategy:
             self.usage["valid_payloads"] += 1
             out.append(payload)
         return out
+
+    def _apply_shape(self, payload: dict, it: dict) -> dict:
+        """free shape: drop the fields named in `omit`, decode the ones named in `raw_json` (bad JSON stays a string)."""
+        def names(key):
+            v = it.get(key)
+            return {n for n in v if n in payload} if isinstance(v, list) else set()
+        omit, raw = names("omit"), names("raw_json")
+        out = {}
+        for k, v in payload.items():
+            if k in omit:
+                self.usage["omitted_fields"] += 1
+                continue
+            if k in raw:
+                try:
+                    v = json.loads(v)
+                    self.usage["raw_json_values"] += 1
+                except ValueError:
+                    self.usage["bad_raw_json"] += 1
+            out[k] = v
+        return out
+
+    def _shape_instructions(self) -> str:
+        if not self.free:
+            return (f"each must contain every field: {sorted(self.seed_request)}", "Keep values under 200 characters. ")
+        return (f"list every field {sorted(self.seed_request)} under 'fields' as a string. You MAY also leave fields "
+                "out of the request (name them in 'omit') or send a field's value as a raw JSON value instead of a "
+                "string, e.g. 123, true, null, [] or {} (name it in 'raw_json'); both are usually empty",
+                f"Keep values under {MAX_VALUE_LEN} characters. ")
 
     def _build_prompt(self, ask: int | None = None) -> str:
         ask = ask or self.batch_size
@@ -387,12 +432,13 @@ class LLMStrategy:
                     ex = {k: _clip(v, VALUE_CLIP) for k, v in h["payload"].items()}
                     lines.append(f"- {json.dumps(ex)} -> {h['status']}, {_clip(h['body'], 100)}")
             lines.append("")
+            shape, length = self._shape_instructions()
             lines.append(
-                f"Propose {ask} NEW payloads (each must contain every field: {sorted(self.seed_request)}). "
+                f"Propose {ask} NEW payloads ({shape}). "
                 "Read the rejection messages above and fix whatever they complain about so payloads get further; "
                 "once a payload gets past validation, vary it to probe for vulnerabilities (injection, "
                 "special characters, boundary values, unexpected formats). Do not repeat earlier payloads. "
-                "Keep values under 200 characters. Give each a short intent.")
+                f"{length}Give each a short intent.")
         else:
             sent = [h["payload"] for h in self._history[1:]][-LAST_RESULTS_IN_PROMPT:]
             if sent:
@@ -402,10 +448,11 @@ class LLMStrategy:
                     ex = {k: _clip(v, VALUE_CLIP) for k, v in p.items()}
                     lines.append(f"- {json.dumps(ex)}")
             lines.append("")
+            shape, length = self._shape_instructions()
             lines.append(
-                f"Propose {ask} NEW payloads (each must contain every field: {sorted(self.seed_request)}). "
+                f"Propose {ask} NEW payloads ({shape}). "
                 "You will not be shown how the application responds, so rely on what you know about typical "
                 "validation rules and common vulnerability classes: produce inputs that are well-formed enough to "
                 "pass input checks yet probe for injection, special characters, boundary values and unexpected "
-                "formats. Do not repeat earlier payloads. Keep values under 200 characters. Give each a short intent.")
+                f"formats. Do not repeat earlier payloads. {length}Give each a short intent.")
         return "\n".join(lines)

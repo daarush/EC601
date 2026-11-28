@@ -8,7 +8,7 @@ All numbers below come from `results/summary.csv` (30 runs per cell, 1,000 reque
   re-running it over 30 seeds is the same fuzzer as Sprint 1.)
 - **Sprint 2: ML variants** - same mutations, but they *learn during the run* what works.
   `ml` = a gradient-boosting model picks the most promising payload. `bandit` = learns which mutation types pay off.
-- **Sprint 3: LLM variant** - an LLM writes the payloads from the responses it sees, with no wordlist. **Run on Site A**; Sites B and C blocked (see the last section).
+- **Sprint 3: LLM variant** - an LLM writes the payloads from the responses it sees, with no wordlist. Run on all three sites (see the last section).
 
 **The three targets**
 - **Site A** - a hidden server error behind a chain of input checks (capped by the fuzzer's own mutations).
@@ -107,7 +107,7 @@ All five ML successes (and the bandit's one) were on the `informed` wordlist (th
 
 ---
 
-## Sprint 3: the LLM variant (Site A only so far)
+## Sprint 3: the LLM variant
 
 Model: **Claude Haiku 5.5**, 10 seeds, 1,000 requests each, **no wordlist**. Figures: `make_figures_sprint3.py` -> `figures/fig9-fig10`.
 
@@ -123,10 +123,27 @@ Model: **Claude Haiku 5.5**, 10 seeds, 1,000 requests each, **no wordlist**. Fig
 
 ![Site A: the four fuzzers](figures/fig9_sprint3_site_a.png)
 
-### Sites B and C: not scored (a finding, not just a failure)
-The LLM's injection payloads repeatedly drove the Site B and Site C servers to stop responding (about 75-80% of Site B requests timed out). The baseline and ML never did this. Once a server hangs the rest of the run is invalid, so B and C are excluded until the targets are hardened (reset the DB per request, add a query timeout). The denial-of-service behaviour is itself a result the other fuzzers did not produce.
+### Sites B and C: deeper and faster, but it loses on the primary metric
+After the targets were hardened (a 1 s limit per SQL query; the first attempt's runaway queries had hung both servers), 30 LLM runs per site:
 
-### To finish Sprint 3
-Harden Sites B and C, then rerun, plus the no-feedback control and a context-equalized baseline. Full checklist: `docs/SPRINT3_STATUS.md`. Rerun with:
-`uv run python scripts/run_matrix.py --strategies llm --llm-provider anthropic --seeds $(seq 42 71) --yes --resume`, then
-`uv run python scripts/compare_strategies.py --csv results/summary.csv > results/compare.txt`.
+| | Site B: base | Site B: **LLM** | Site C: base | Site C: **LLM** |
+|---|---|---|---|---|
+| First interesting response (median request #) | 64 | **1** | 196-290 | **4.5** |
+| Requests that reached the vulnerable code | 49% | **87%** | 11% | **45%** |
+| Distinct server outcomes (mean) | 4.0 | 3.0 | 11.6-11.7 | 10.5 |
+| Pre-registered verdict | - | **HURTS** (A12 0.00) | - | **HURTS** (A12 0.10, both cells) |
+
+The loss is mostly the harness: the LLM had to send every field, as a string, so "missing field" and "wrong type" responses were impossible for it (1 of B's 4 outcomes, 2 of C's 16). It also rarely sent a note over 200 characters, because the prompt told it not to. It found `coupon_out_of_range` in every run (no other fuzzer ever did) and the SQL injection on C in 30/30 runs (baseline 24-26/30). The Site C prediction that the LLM would help was **wrong**. Full detail and figures: `docs/SPRINT3.md`.
+
+### Exploratory follow-up: was it the harness? Yes, mostly.
+Same model, but allowed to leave fields out and send non-string values (`--llm-shape free`, 10 seeds per site, chosen after seeing the data so **not** pre-registered):
+
+| | Site B: base | Site B: free LLM | Site C: base | Site C: free LLM |
+|---|---|---|---|---|
+| Distinct server outcomes (mean) | 4.0 | 4.0 | 11.6-11.7 | **12.3** |
+| Primary metric verdict vs base | - | no difference (A12 0.51) | - | **HELPS** (A12 0.95-0.97) |
+
+It now reaches the "missing field" / "wrong type" responses in every run and keeps its lead on speed and depth. Site B is a tie because every fuzzer finds all 4 of its outcomes. The pre-registered B/C verdict stays HURTS; this result says why. Not yet run on Site A.
+
+### What is left
+Pre-register free shape and run it on all three sites with 30 seeds, the no-feedback control, a context-equalized baseline, and Site A to 30 seeds. Checklist: `docs/SPRINT3_STATUS.md`.
