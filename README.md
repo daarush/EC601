@@ -141,6 +141,39 @@ The fuzzer refuses any target that is not `localhost` / `127.0.0.1`, and the LLM
 
 Pre-register the free-shape harness and run it on all three sites with 30 seeds; a no-feedback LLM control; a context-equalized baseline; Site A to 30 LLM seeds; a second LLM. Details: [docs/SPRINT3.md](docs/SPRINT3.md).
 
+## References
+
+Per-paper notes on what each one contributes and where it falls short for web fuzzing: [docs/SPRINT1.md](docs/SPRINT1.md) (section 9).
+
+### Fuzzing research
+
+1. V. J. M. Manès et al., "The Art, Science, and Engineering of Fuzzing: A Survey," *IEEE TSE*, vol. 47, no. 11, 2021. [IEEE Xplore](https://ieeexplore.ieee.org/document/8863940) · doi:10.1109/TSE.2019.2946563
+2. S. Gan et al., "CollAFL: Path Sensitive Fuzzing," *IEEE S&P*, 2018. [IEEE CS](https://www.computer.org/csdl/proceedings-article/sp/2018/435301a679/12OmNBKEyoL) · doi:10.1109/SP.2018.00040
+3. A. Fioraldi, A. Mantovani, D. Maier, D. Balzarotti, "Dissecting American Fuzzy Lop: A FuzzBench Evaluation," *ACM TOSEM*, vol. 32, no. 2, 2023. [ACM DL](https://dl.acm.org/doi/10.1145/3580596) · doi:10.1145/3580596
+4. A. Fioraldi, D. Maier, H. Eißfeldt, M. Heuse, "AFL++: Combining Incremental Steps of Fuzzing Research," *USENIX WOOT*, 2020. [USENIX](https://www.usenix.org/conference/woot20/presentation/fioraldi)
+5. M. Böhme, V.-T. Pham, A. Roychoudhury, "Coverage-Based Greybox Fuzzing as Markov Chain," *IEEE TSE*, 2019. [IEEE Xplore](https://ieeexplore.ieee.org/document/8233151)
+6. R. Meng, M. Mirchev, M. Böhme, A. Roychoudhury, "Large Language Model guided Protocol Fuzzing" (ChatAFL), *NDSS*, 2024. [NDSS](https://www.ndss-symposium.org/ndss-paper/large-language-model-guided-protocol-fuzzing/)
+7. C. S. Xia, M. Paltenghi, J. L. Tian, M. Pradel, L. Zhang, "Fuzz4All: Universal Fuzzing with Large Language Models," *ICSE*, 2024. [arXiv](https://arxiv.org/abs/2308.04748)
+8. G. J. C. da Silva, C. B. Westphall, "A Survey of Large Language Models in Cybersecurity," arXiv:2402.16968, 2024. [arXiv](https://arxiv.org/abs/2402.16968)
+9. P. Godefroid, A. Kiezun, M. Y. Levin, "Grammar-based Whitebox Fuzzing," *PLDI*, 2008. [ACM DL](https://dl.acm.org/doi/10.1145/1375581.1375607)
+10. Google, [OSS-Fuzz](https://github.com/google/oss-fuzz) and [FuzzBench](https://fuzzbench.com/).
+
+### Statistics (decision rule)
+
+11. H. B. Mann, D. R. Whitney, "On a Test of Whether One of Two Random Variables is Stochastically Larger than the Other," *Annals of Mathematical Statistics*, vol. 18, no. 1, 1947. doi:10.1214/aoms/1177730491
+12. A. Vargha, H. D. Delaney, "A Critique and Improvement of the CL Common Language Effect Size Statistics of McGraw and Wong," *J. Educational and Behavioral Statistics*, vol. 25, no. 2, 2000. doi:10.3102/10769986025002101 (source of the A12 statistic; 0.64 is its "medium" effect threshold)
+
+### Tools, libraries, and APIs
+
+- [Flask](https://flask.palletsprojects.com/): the three target sites
+- [HTTPX](https://www.python-httpx.org/): HTTP client for the fuzzer and LLM providers
+- [scikit-learn](https://scikit-learn.org/): ML scorer (`sklearn.ensemble`)
+- [SciPy](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.mannwhitneyu.html): Mann-Whitney U and Fisher exact tests in `scripts/compare_strategies.py`
+- [Anthropic Messages API](https://docs.claude.com/en/api/messages): LLM strategy (Claude Haiku 5.5)
+- [OpenAI Chat Completions API](https://platform.openai.com/docs/api-reference/chat): alternative LLM provider
+- [DVWA](https://github.com/digininja/DVWA): external environment smoke test (`scripts/verify_dvwa.sh`)
+- [uv](https://docs.astral.sh/uv/): environment and dependency management
+
 ## Credits
 
 Built by Aarush Duvvuri for EC 601 (Boston University). AI assistance, as required by the course: Claude (Anthropic) for code, analysis, and documentation, and Qwen for plan review. All AI work was reviewed by the author. See [docs/TEAM.md](docs/TEAM.md) and [docs/AI-Review-Log.md](docs/AI-Review-Log.md).
